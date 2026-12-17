@@ -1,13 +1,14 @@
 // The Today panel: today's A/B day, classes, packing checklist and weather,
 // plus tomorrow (or the next school day) — shown first in the evening — and what's coming up.
 
-import { h, fill, formatDate } from '../dom.js';
+import { h, fill, formatDate, cols, isWide } from '../dom.js';
 import { getBriefing, addDays, nextSchoolDay } from '../schedule.js';
 import { kstParts } from '../time.js';
 import { needsUmbrella } from '../kma.js';
 import { loadChecks, setCheck, pruneChecks } from '../storage.js';
 import { getWeather } from '../weather.js';
 import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel } from '../events.js';
+import { testSuggestions } from '../canvas.js';
 
 export const UMBRELLA = 'Umbrella';
 const COMING_UP_DAYS = 14;
@@ -50,7 +51,7 @@ function classList(type, config) {
     periods.map((s, i) =>
       h('li', { class: s.trim() ? '' : 'free' },
         h('span', { class: 'period' }, i + 1),
-        h('span', {}, s.trim() || 'Free period'))));
+        h('span', {}, s.trim() || 'Free'))));
 }
 
 export function checklist(date, items) {
@@ -80,16 +81,37 @@ export function checklist(date, items) {
   return h('div', {}, counter, list);
 }
 
+/** Your events plus Canvas work not handed in yet. */
+export const allEvents = (ctx) => [...ctx.events, ...(ctx.canvas || [])];
+
+/** 📝 for tests (incl. Canvas tests not added yet), 📄 assignments, 📌 events. */
+export const iconOf = (e) => (e.exam ? '📝' : EVENT_TYPES[e.type]?.icon || '📌');
+
 /** Chips for the events on one day ("📝 Math test"). */
 export function eventChips(events) {
   if (!events.length) return null;
   return h('ul', { class: 'chips' },
-    events.map((e) => h('li', { class: `chip type-${e.type}` }, `${EVENT_TYPES[e.type]?.icon || '📌'} ${eventTitle(e)}`)));
+    events.map((e) => h('li', { class: `chip type-${e.type}`, title: e.subject || '' },
+      `${iconOf(e)} ${eventTitle(e)}`)));
+}
+
+/** Small "D-3  Title  Mon, Dec 21 · Course" row content shared by Coming up lists. */
+export function upcomingLine(e, today) {
+  const d = daysUntil(today, e.date);
+  return [
+    h('span', { class: `dday ${d <= 3 ? 'soon' : ''}` }, dLabel(d)),
+    h('span', { class: 'up-title' }, `${iconOf(e)} ${eventTitle(e)}`),
+    h('span', { class: 'up-date muted' },
+      formatDate(e.date, true),
+      e.source === 'canvas' && e.subject ? ` · ${e.subject}` : '',
+      e.status === 'missing' ? h('span', { class: 'cv-status cv-missing' }, 'Missing') : null),
+  ];
 }
 
 /** One day's card. weatherDay may arrive later; the card is redrawn when it does. */
 function dayCard({ title, date, ctx, briefing, weatherDay, loaded }) {
-  const { config, prefs, events } = ctx;
+  const { config, prefs } = ctx;
+  const events = allEvents(ctx);
   const items = [...(needsUmbrella(weatherDay?.pop, prefs.umbrellaPop) ? [UMBRELLA] : []), ...briefing.supplies];
   return h('section', { class: 'card day' },
     h('div', { class: 'day-head' },
@@ -109,20 +131,16 @@ function dayCard({ title, date, ctx, briefing, weatherDay, loaded }) {
 
 /** "Coming up": events in the next two weeks after `after`, so they don't repeat the day cards. */
 function comingUp(ctx, today, after) {
-  const list = upcoming(ctx.events, today, COMING_UP_DAYS).filter((e) => e.date > after);
+  const list = upcoming(allEvents(ctx), today, COMING_UP_DAYS).filter((e) => e.date > after);
+  const suggestions = testSuggestions(ctx.events, today).length;
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' },
       h('h2', {}, 'Coming up'),
       h('a', { href: '#calendar', class: 'link' }, 'Calendar →')),
+    suggestions > 0 && h('a', { href: '#calendar', class: 'suggest-note' },
+      `📝 ${suggestions} test${suggestions > 1 ? 's' : ''} from Canvas to add →`),
     list.length
-      ? h('ul', { class: 'upcoming' },
-          list.map((e) => {
-            const d = daysUntil(today, e.date);
-            return h('li', { class: `type-${e.type}` },
-              h('span', { class: `dday ${d <= 3 ? 'soon' : ''}` }, dLabel(d)),
-              h('span', { class: 'up-title' }, `${EVENT_TYPES[e.type]?.icon || '📌'} ${eventTitle(e)}`),
-              h('span', { class: 'up-date muted' }, formatDate(e.date, true)));
-          }))
+      ? h('ul', { class: 'upcoming' }, list.map((e) => h('li', { class: `type-${e.type}` }, upcomingLine(e, today))))
       : h('p', { class: 'muted' }, 'Nothing in the next two weeks. Add tests and due dates in the Calendar.'));
 }
 
@@ -160,7 +178,7 @@ export function renderBriefing(container, ctx, { embedded = false } = {}) {
     if (tomorrowB.type === 'OFF') {
       const why = tomorrowB.reason === 'weekend' ? 'Weekend' : tomorrowB.holiday?.name || 'Holiday';
       ahead.push(h('p', { class: 'note' }, `No school tomorrow (${why}).`));
-      ahead.push(eventChips(eventsOn(ctx.events, tomorrow)));
+      ahead.push(eventChips(eventsOn(allEvents(ctx), tomorrow)));
       if (nextB) {
         ahead.push(card({ title: `Next school day · in ${daysUntil(today, nextDate)} days`, date: nextDate, briefing: nextB }));
       }
@@ -170,11 +188,16 @@ export function renderBriefing(container, ctx, { embedded = false } = {}) {
 
     // Evening, or a day off today: lead with what's coming. Otherwise lead with today.
     const leadWithNext = evening || todayB.type === 'OFF';
-    fill(body,
-      leadWithNext
-        ? [ahead, collapsible(`Today · ${todayB.type === 'OFF' ? 'No school' : `${todayB.type}-day`}`, todayCard)]
-        : [todayCard, collapsible(tomorrowB.type === 'OFF' ? 'Next school day' : 'Tomorrow preview', h('div', {}, ahead))],
-      !embedded && comingUp(ctx, today, nextDate || tomorrow));
+    const lead = leadWithNext ? ahead : todayCard;
+    const other = leadWithNext
+      ? collapsible(`Today · ${todayB.type === 'OFF' ? 'No school' : `${todayB.type}-day`}`, todayCard)
+      : collapsible(tomorrowB.type === 'OFF' ? 'Next school day' : 'Tomorrow preview', h('div', {}, ahead));
+    if (embedded) fill(body, lead, other);
+    else {
+      // Wide screens have room for the other day too, so it starts open there.
+      if (isWide()) other.open = true;
+      fill(body, cols(lead, [comingUp(ctx, today, nextDate || tomorrow), other]));
+    }
 
     fill(weatherNote, weatherCredit(weather));
   }
@@ -192,6 +215,6 @@ export function renderBriefing(container, ctx, { embedded = false } = {}) {
     // Keep any <details> the user opened while weather was loading.
     const wasOpen = body.querySelector('details')?.open;
     draw(weather ?? null);
-    if (wasOpen) body.querySelector('details').open = true;
+    if (wasOpen !== undefined && body.querySelector('details')) body.querySelector('details').open = wasOpen;
   });
 }

@@ -1,7 +1,7 @@
-// Today panel in Test week mode (BETA): the study plan comes first; the normal school
+// Today panel in Test week mode: the study plan comes first; the normal school
 // briefing is still one tap away.
 
-import { h, fill, formatDate } from '../dom.js';
+import { h, fill, formatDate, cols, isWide } from '../dom.js';
 import { addDays, getBriefing, nextSchoolDay } from '../schedule.js';
 import { kstParts } from '../time.js';
 import { needsUmbrella } from '../kma.js';
@@ -10,7 +10,7 @@ import { getWeather } from '../weather.js';
 import { buildDayPlan, sessionLabel, formatHM } from '../studyplan.js';
 import { eventTitle, eventsOn, dLabel } from '../events.js';
 import {
-  renderBriefing, badge, weatherLine, weatherCredit, eventChips, checklist, UMBRELLA,
+  renderBriefing, badge, weatherLine, weatherCredit, eventChips, checklist, UMBRELLA, allEvents,
 } from './briefing.js';
 
 function sessionList(plan, date, nowMin) {
@@ -74,7 +74,7 @@ export function renderStudyDashboard(container, ctx) {
           h('h2', {}, formatDate(packFor))),
         badge(packB)),
       weatherLine(w, weather !== undefined, prefs.umbrellaPop),
-      eventChips(eventsOn(events, packFor)),
+      eventChips(eventsOn(allEvents(ctx), packFor)),
       h('h3', {}, 'Pack'),
       checklist(packFor, items));
     fill(credit, weatherCredit(weather));
@@ -99,7 +99,7 @@ export function renderStudyDashboard(container, ctx) {
   fill(container,
     h('header', { class: 'top' },
       h('div', {},
-        h('p', { class: 'eyebrow' }, 'Test week ', h('span', { class: 'beta' }, 'Beta')),
+        h('p', { class: 'eyebrow' }, 'Test week'),
         h('h1', {}, formatDate(today)))),
 
     testsToday.length > 0 && h('section', { class: 'card banner' },
@@ -111,24 +111,27 @@ export function renderStudyDashboard(container, ctx) {
         h('span', { class: 'cd-d' }, dLabel(t.daysUntil)),
         h('span', { class: 'cd-name' }, t.subject || eventTitle(t))))),
 
-    morning ? [packB && packCard, planCard] : [planCard, packB && packCard],
-
-    tomorrowPlan.sessions.length > 0 && h('details', { class: 'more' },
-      h('summary', {}, `Tomorrow's plan · ${tomorrowPlan.sessions.length} sessions`),
-      h('section', { class: 'card' },
-        h('ul', { class: 'mini-plan' },
-          tomorrowPlan.sessions.map((s) => h('li', {}, h('span', { class: 'sess-time' }, s.time), ' ', sessionLabel(s)))))),
-
-    h('details', {
-      class: 'more',
-      // Drawn when opened, so its checklist shows ticks made in the card above.
-      ontoggle: (e) => { if (e.currentTarget.open) renderBriefing(school, ctx, { embedded: true }); },
-    },
-    h('summary', {}, 'Classes · full school briefing'),
-    school),
+    // Study plan on the left, packing on the right. On a phone the packing card
+    // comes first in the morning (time to pack), after the plan in the evening.
+    cols(
+      [planCard,
+        tomorrowPlan.sessions.length > 0 && h('details', { class: 'more', open: isWide() },
+          h('summary', {}, `Tomorrow's plan · ${tomorrowPlan.sessions.length} sessions`),
+          h('section', { class: 'card' },
+            h('ul', { class: 'mini-plan' },
+              tomorrowPlan.sessions.map((s) => h('li', {}, h('span', { class: 'sess-time' }, s.time), ' ', sessionLabel(s))))))],
+      [packB && packCard,
+        h('details', {
+          class: 'more',
+          // Drawn when opened, so its checklist shows ticks made in the card above.
+          ontoggle: (e) => { if (e.currentTarget.open) renderBriefing(school, ctx, { embedded: true }); },
+        },
+        h('summary', {}, 'Classes · full school briefing'),
+        school)],
+      { sideFirst: morning }),
 
     h('footer', {}, credit),
-    h('p', { class: 'muted small center' }, 'Test week mode is a beta. Turn it off in Study.'));
+    h('p', { class: 'muted small center' }, 'Test week is on. Switch back to Normal in Study.'));
 
   drawPack(undefined);
   getWeather([...new Set([today, packFor].filter(Boolean))]).then((weather) => drawPack(weather ?? null));

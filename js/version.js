@@ -1,0 +1,40 @@
+// App version and update log, shown at the bottom of Preferences.
+// Add a new entry at the TOP of CHANGELOG with every release you publish.
+
+export const CHANGELOG = [
+  {
+    version: '1.2 alpha',
+    date: '2026-12-18',
+    changes: [
+      'Canvas: your assignments and due dates show in the Calendar and on Today',
+      'Canvas tests, quizzes and exams (by grade group) can be added to the Calendar as tests',
+      'Korean public holidays (incl. substitute holidays) can be skipped in the A/B count',
+      'New layout: bottom tab bar on phones, two columns on computers, more fits on one screen',
+      'Test week is no longer a beta',
+      'About section and this update log',
+    ],
+  },
+  {
+    version: '1.1 alpha',
+    date: '2026-12-17',
+    changes: [
+      'Sidebar with Today, Calendar, Study and Preferences',
+      'Calendar for tests, assignments and events, with D-day countdowns',
+      'Test week mode: Today turns into a study plan for your upcoming tests',
+      'Preferences: theme, evening switch time, umbrella threshold, school setup',
+      'Weather refreshes every 3 hours and shows when it was updated',
+    ],
+  },
+  {
+    version: '1.0 alpha',
+    date: '2026-12-17',
+    changes: [
+      'First published version',
+      'A/B day briefing with class order and a packing checklist for each day',
+      'Evening preview of tomorrow',
+      'Seoul weather from the Korea Meteorological Administration, with an umbrella reminder',
+    ],
+  },
+];
+
+export const APP_VERSION = CHANGELOG[0].version;

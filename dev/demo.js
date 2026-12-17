@@ -50,7 +50,10 @@ function events(today) {
 }
 
 export function loadDemo(kind) {
-  for (const k of Object.keys(localStorage)) if (k.startsWith('routine.')) localStorage.removeItem(k);
+  // Demos keep your Canvas connection (routine.canvas*); "reset" erases everything.
+  for (const k of Object.keys(localStorage)) {
+    if (k.startsWith('routine.') && (kind === 'reset' || !k.startsWith('routine.canvas'))) localStorage.removeItem(k);
+  }
   if (kind === 'reset') return 'Demo: all data erased';
 
   const today = kstParts().date;

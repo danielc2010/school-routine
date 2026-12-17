@@ -1,4 +1,4 @@
-// Test-week study planner (BETA). Pure functions: no DOM, no storage, no clock.
+// Test-week study planner. Pure functions: no DOM, no storage, no clock.
 //
 // Each day has a study window (one for school days, one for days off). The window is cut
 // into sessions (e.g. 50 min study + 10 min break). Every session goes to one upcoming test:

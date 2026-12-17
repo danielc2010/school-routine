@@ -1,6 +1,6 @@
-// Study panel: pick a mode and set study times. Test week mode is a BETA.
+// Study panel: pick a mode (Normal / Test week) and set study times.
 
-import { h, fill, formatDate, segmented, toast } from '../dom.js';
+import { h, fill, formatDate, segmented, toast, cols } from '../dom.js';
 import { addDays } from '../schedule.js';
 import { kstParts } from '../time.js';
 import { updatePrefs } from '../storage.js';
@@ -71,11 +71,11 @@ export function renderStudy(container, ctx) {
         h('p', { class: 'eyebrow' }, 'Modes'),
         h('h1', {}, 'Study'))),
 
-    h('section', { class: 'card' },
+    cols([h('section', { class: 'card' },
       h('h2', {}, 'Mode'),
       segmented('Mode', [
         { value: 'normal', label: 'Normal' },
-        { value: 'testweek', label: 'Test week · Beta' },
+        { value: 'testweek', label: 'Test week' },
       ], ctx.prefs.mode, (mode) => {
         ctx.prefs = updatePrefs({ mode });
         modeText.textContent = MODES[mode];
@@ -98,10 +98,8 @@ export function renderStudy(container, ctx) {
             (v) => saveStudy({ breakMin: v }))),
         select('Start studying for a test', st.lookaheadDays,
           [[7, '7 days before'], [10, '10 days before'], [14, '14 days before'], [21, '21 days before']],
-          (v) => saveStudy({ lookaheadDays: v })))),
-
-    preview,
-    h('p', { class: 'muted small center' }, 'Beta: how the plan is built will change as you give more instructions.'));
+          (v) => saveStudy({ lookaheadDays: v }))))],
+    preview));
 
   drawPreview();
 }

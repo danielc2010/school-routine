@@ -10,6 +10,7 @@ import { renderCalendar } from './views/calendar.js';
 import { renderStudy } from './views/study.js';
 import { renderPrefs } from './views/prefs.js';
 import { kstParts } from './time.js';
+import { canvasEvents, autoSync } from './canvas.js';
 
 const root = document.getElementById('app');
 
@@ -83,7 +84,9 @@ function render() {
   root.className = 'app shell';
   root.replaceChildren(sidebar(route, prefs), panel);
 
-  const ctx = { config, prefs, events: loadEvents(), navigate, refresh: render };
+  const events = loadEvents();
+  // canvas: Canvas work not handed in yet, shaped like events (read-only; never saved with your events).
+  const ctx = { config, prefs, events, canvas: canvasEvents(events), navigate, refresh: render };
   if (route === 'today') {
     shownFor = todayStamp(prefs);
     if (prefs.mode === 'testweek') renderStudyDashboard(panel, ctx);
@@ -103,6 +106,15 @@ function refreshIfStale() {
   if (currentRoute() === 'today' && loadConfig() && shownFor !== todayStamp(loadPrefs())) render();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') refreshIfStale();
+  if (document.visibilityState === 'visible') { refreshIfStale(); syncCanvasQuietly(); }
 });
+
+// Canvas: refresh your work in the background when the app opens (at most every 3 hours).
+// Redraw only when nothing is being typed, so a sync never wipes a half-filled form.
+async function syncCanvasQuietly() {
+  if (!(await autoSync())) return;
+  const typing = document.activeElement?.matches?.('input, select, textarea');
+  if (!typing && loadConfig() && currentRoute() !== 'prefs') render();
+}
+syncCanvasQuietly();
 setInterval(refreshIfStale, 60 * 1000);

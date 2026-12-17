@@ -18,7 +18,38 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json', '.png': 'image/png',
 };
 
+// Canvas relay (local testing only). Browsers can't call the Canvas API from another site,
+// so the page can ask this server to make the call instead. Read-only (GET), Canvas API
+// paths only, never to local/private addresses. The token is passed through and never
+// stored or logged.
+const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[|0\.)/i;
+
+async function canvasRelay(req, res) {
+  const send = (status, body) => {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+  if (req.method !== 'GET') return send(405, { error: 'GET only' });
+  const token = req.headers['x-canvas-token'];
+  let target;
+  try { target = new URL(new URL(req.url, 'http://x').searchParams.get('url')); } catch { return send(400, { error: 'bad url' }); }
+  if (target.protocol !== 'https:' || PRIVATE_HOST.test(target.hostname) || !target.pathname.startsWith('/api/v1/')) {
+    return send(400, { error: 'only https Canvas API addresses' });
+  }
+  if (!token) return send(400, { error: 'no token' });
+  try {
+    const r = await fetch(target, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'manual' });
+    const headers = { 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' };
+    if (r.headers.get('link')) headers.Link = r.headers.get('link');
+    res.writeHead(r.status, headers);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    send(502, { error: `could not reach Canvas: ${e.cause?.code || e.message}` });
+  }
+}
+
 createServer(async (req, res) => {
+  if (req.url.startsWith('/canvas-relay?')) return canvasRelay(req, res);
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path.endsWith('/')) path += 'index.html';

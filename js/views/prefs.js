@@ -3,8 +3,13 @@
 import { h, fill, segmented, toast, applyTheme } from '../dom.js';
 import { updatePrefs, saveConfig } from '../storage.js';
 import { renderSetup } from './setup.js';
+import { renderCanvasPrefs } from './canvasprefs.js';
+import { APP_VERSION, CHANGELOG } from '../version.js';
 
 let tab = 'general'; // remembered while the app is open
+
+/** Open Preferences on a given tab (e.g. from the Calendar's "Connect Canvas"). */
+export function setPrefsTab(t) { tab = t; }
 
 function select(label, hint, value, options, onChange) {
   return h('label', { class: 'field' },
@@ -54,6 +59,8 @@ export function renderPrefs(container, ctx) {
   function draw() {
     if (tab === 'general') {
       fill(body, general(ctx));
+    } else if (tab === 'canvas') {
+      renderCanvasPrefs(body, ctx);
     } else {
       renderSetup(body, ctx.config, {
         embedded: true,
@@ -76,7 +83,36 @@ export function renderPrefs(container, ctx) {
       segmented('Preferences section', [
         { value: 'general', label: 'General' },
         { value: 'school', label: 'School setup' },
+        { value: 'canvas', label: 'Canvas' },
       ], tab, (t) => { tab = t; draw(); })),
-    body);
+    body,
+    about());
   draw();
+}
+
+const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+
+/** Small print at the bottom of Preferences: data sources, credits, version and update log. */
+function about() {
+  return h('footer', { class: 'about' },
+    h('h2', {}, 'About'),
+    h('p', {}, 'Daily Routine · ', h('strong', {}, `Version ${APP_VERSION}`)),
+    h('p', {}, 'Made by Daniel Cho, built together with Claude (Anthropic).'),
+
+    h('h3', {}, 'Data from'),
+    h('ul', { class: 'credits' },
+      h('li', {}, 'Weather: Korea Meteorological Administration short-term forecast (기상청 단기예보), via ',
+        link('https://www.data.go.kr', '공공데이터포털'), ' · 공공누리 제1유형 (attribution)'),
+      h('li', {}, 'Backup weather: ', link('https://open-meteo.com', 'Open-Meteo'), ' · CC BY 4.0'),
+      h('li', {}, 'Korean public holidays: ', link('https://astro.kasi.re.kr', 'KASI 한국천문연구원'), ' 달력자료 (월력요항)'),
+      h('li', {}, 'Assignments and due dates: your school\'s Canvas, with your own token. '
+        + 'Canvas is a trademark of Instructure, Inc.; this app is not affiliated with Instructure.')),
+
+    h('details', { class: 'changelog' },
+      h('summary', {}, 'Update log'),
+      CHANGELOG.map((r) => h('section', {},
+        h('p', { class: 'cl-head' }, h('strong', {}, r.version), h('span', { class: 'muted' }, ` · ${r.date}`)),
+        h('ul', {}, r.changes.map((c) => h('li', {}, c)))))),
+
+    h('p', { class: 'copyright' }, '© 2026 Daniel Cho. All rights reserved.'));
 }

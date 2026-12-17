@@ -22,6 +22,19 @@ export function fill(el, ...children) {
   return el;
 }
 
+/**
+ * Two columns on wide screens (main left, side right); one column on phones.
+ * sideFirst: on phones, show the side column above the main one.
+ */
+export function cols(main, side, { sideFirst = false } = {}) {
+  return h('div', { class: `cols${sideFirst ? ' side-first' : ''}` },
+    h('div', { class: 'col-main' }, main),
+    h('div', { class: 'col-side' }, side));
+}
+
+/** True when the screen is wide enough for two columns (matches the CSS breakpoint). */
+export const isWide = () => window.matchMedia('(min-width: 1060px)').matches;
+
 function append(el, children) {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;

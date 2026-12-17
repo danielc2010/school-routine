@@ -66,7 +66,7 @@ export const DEFAULT_PREFS = {
   theme: 'auto',      // 'auto' | 'light' | 'dark'
   eveningHour: 17,    // from this hour the Today screen leads with tomorrow
   umbrellaPop: 50,    // rain chance (%) that adds "Bring an umbrella"
-  mode: 'normal',     // 'normal' | 'testweek' (beta)
+  mode: 'normal',     // 'normal' | 'testweek'
   study: { ...DEFAULT_STUDY },
 };
 
