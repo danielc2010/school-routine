@@ -1,0 +1,129 @@
+// Pure date / A-B day logic. No DOM, no storage: runs in the browser and in Node tests.
+//
+// Dates are 'YYYY-MM-DD' strings. Internally each date becomes a "day number"
+// (days since 1970-01-01, UTC) so there are no time zone or DST surprises.
+
+const MS_PER_DAY = 86400000;
+const MAX_SPAN_DAYS = 3660; // safety limit (~10 years) for day-by-day loops
+
+export function toDayNumber(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+  if (!m) throw new Error(`Invalid date: ${dateStr}`);
+  return Date.UTC(+m[1], +m[2] - 1, +m[3]) / MS_PER_DAY;
+}
+
+export function fromDayNumber(n) {
+  return new Date(n * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+export function addDays(dateStr, days) {
+  return fromDayNumber(toDayNumber(dateStr) + days);
+}
+
+/** 0 = Sunday ... 6 = Saturday */
+export function weekday(dateStr) {
+  return new Date(toDayNumber(dateStr) * MS_PER_DAY).getUTCDay();
+}
+
+export function isWeekend(dateStr) {
+  const d = weekday(dateStr);
+  return d === 0 || d === 6;
+}
+
+/** Returns the holiday entry covering dateStr, or null. Entries: { start, end?, name? } */
+export function findHoliday(dateStr, holidays = []) {
+  const n = toDayNumber(dateStr);
+  for (const h of holidays) {
+    if (!h || !h.start) continue;
+    const start = toDayNumber(h.start);
+    const end = h.end ? toDayNumber(h.end) : start;
+    if (n >= Math.min(start, end) && n <= Math.max(start, end)) return h;
+  }
+  return null;
+}
+
+export function isSchoolDay(dateStr, config) {
+  return !isWeekend(dateStr) && !findHoliday(dateStr, config.holidays);
+}
+
+/** First school day on or after dateStr (or null if none within the safety limit). */
+export function nextSchoolDayOnOrAfter(dateStr, config) {
+  let d = dateStr;
+  for (let i = 0; i < MAX_SPAN_DAYS; i++) {
+    if (isSchoolDay(d, config)) return d;
+    d = addDays(d, 1);
+  }
+  return null;
+}
+
+/** First school day strictly after dateStr. */
+export function nextSchoolDay(dateStr, config) {
+  return nextSchoolDayOnOrAfter(addDays(dateStr, 1), config);
+}
+
+function other(type) {
+  return type === 'A' ? 'B' : 'A';
+}
+
+/**
+ * Work out what kind of day dateStr is.
+ *
+ * config: { refDate, refType: 'A'|'B', holidays: [{start, end?, name?}] }
+ *
+ * The anchor is the first school day on or after refDate; it gets refType.
+ * Every school day after it alternates A, B, A, B... Weekends and holidays are
+ * skipped and do not count. Dates before the anchor are counted backwards the same way.
+ *
+ * Returns { type: 'A'|'B' } for a school day, or
+ *         { type: 'OFF', reason: 'weekend'|'holiday', holiday? } for a day off.
+ */
+export function getDayInfo(dateStr, config) {
+  if (isWeekend(dateStr)) return { type: 'OFF', reason: 'weekend' };
+  const holiday = findHoliday(dateStr, config.holidays);
+  if (holiday) return { type: 'OFF', reason: 'holiday', holiday };
+
+  const anchor = nextSchoolDayOnOrAfter(config.refDate, config);
+  if (!anchor) throw new Error('No school day found after the reference date');
+
+  const target = toDayNumber(dateStr);
+  const a = toDayNumber(anchor);
+  if (Math.abs(target - a) > MAX_SPAN_DAYS) throw new Error('Date is too far from the reference date');
+
+  // Count school days strictly between anchor and target, plus the target itself.
+  let steps = 0;
+  const dir = target >= a ? 1 : -1;
+  for (let n = a + dir; dir > 0 ? n <= target : n >= target; n += dir) {
+    if (isSchoolDay(fromDayNumber(n), config)) steps++;
+  }
+  return { type: steps % 2 === 0 ? config.refType : other(config.refType) };
+}
+
+/** Class list for 'A' or 'B' (empty periods removed). */
+export function getClasses(type, config) {
+  if (type !== 'A' && type !== 'B') return [];
+  return (config.schedule?.[type] || []).map((s) => (s || '').trim()).filter(Boolean);
+}
+
+/** Supplies needed for a list of classes, de-duplicated (case-insensitive), in class order. */
+export function getSupplies(classes, supplies = {}) {
+  const seen = new Set();
+  const out = [];
+  for (const subject of classes) {
+    for (const item of supplies[subject] || []) {
+      const name = (item || '').trim();
+      const key = name.toLowerCase();
+      if (name && !seen.has(key)) {
+        seen.add(key);
+        out.push(name);
+      }
+    }
+  }
+  return out;
+}
+
+/** Everything the briefing screen needs for one date. */
+export function getBriefing(dateStr, config) {
+  const info = getDayInfo(dateStr, config);
+  const classes = getClasses(info.type, config);
+  return { date: dateStr, ...info, classes, supplies: getSupplies(classes, config.supplies) };
+}

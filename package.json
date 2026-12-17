@@ -1,0 +1,15 @@
+{
+  "name": "school-routine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily school briefing: A/B day, classes, supplies and Seoul weather.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "weather": "node scripts/fetch-weather.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
