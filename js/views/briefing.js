@@ -1,16 +1,18 @@
-// The daily screen: today's A/B day, classes, packing checklist and weather,
-// plus tomorrow (or the next school day) — shown first in the evening.
+// The Today panel: today's A/B day, classes, packing checklist and weather,
+// plus tomorrow (or the next school day) — shown first in the evening — and what's coming up.
 
-import { h, formatDate } from '../dom.js';
+import { h, fill, formatDate } from '../dom.js';
 import { getBriefing, addDays, nextSchoolDay } from '../schedule.js';
-import { kstParts, EVENING_HOUR } from '../time.js';
+import { kstParts } from '../time.js';
 import { needsUmbrella } from '../kma.js';
 import { loadChecks, setCheck, pruneChecks } from '../storage.js';
 import { getWeather } from '../weather.js';
+import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel } from '../events.js';
 
-const UMBRELLA = 'Umbrella';
+export const UMBRELLA = 'Umbrella';
+const COMING_UP_DAYS = 14;
 
-function badge(b) {
+export function badge(b) {
   if (b.type === 'OFF') {
     const why = b.reason === 'weekend' ? 'Weekend' : b.holiday?.name || 'Holiday';
     return h('div', { class: 'badge off' },
@@ -21,9 +23,20 @@ function badge(b) {
     h('span', { class: 'badge-big' }, `${b.type}-day`));
 }
 
-function weatherLine(w, loaded) {
+/** "Weather for Seoul · Updated 23:20 · Source: …" (null while nothing is loaded). */
+export function weatherCredit(weather) {
+  if (!weather?.sources?.length) return null;
+  const t = weather.updatedAt ? kstParts(new Date(weather.updatedAt)) : null;
+  const when = t ? ` · Updated ${t.date === kstParts().date ? '' : `${t.date.slice(5).replace('-', '/')} `}`
+    + `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}` : '';
+  return [`Weather for Seoul${when} · Source: `, weather.sources.map((s, i) => [
+    i ? ', ' : '',
+    h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.name)])];
+}
+
+export function weatherLine(w, loaded, umbrellaPop) {
   if (!w) return h('p', { class: 'weather muted' }, loaded ? 'No forecast for this day yet' : 'Loading weather…');
-  const rainy = needsUmbrella(w.pop);
+  const rainy = needsUmbrella(w.pop, umbrellaPop);
   return h('p', { class: 'weather' },
     h('span', { class: 'temp-hi' }, `↑ ${w.max ?? '–'}°`),
     h('span', { class: 'temp-lo' }, `↓ ${w.min ?? '–'}°`),
@@ -40,7 +53,7 @@ function classList(type, config) {
         h('span', {}, s.trim() || 'Free period'))));
 }
 
-function checklist(date, items) {
+export function checklist(date, items) {
   if (!items.length) return h('p', { class: 'muted' }, 'Nothing extra to bring.');
   const checks = loadChecks(date);
   const counter = h('p', { class: 'counter' });
@@ -67,16 +80,25 @@ function checklist(date, items) {
   return h('div', {}, counter, list);
 }
 
-/** One day's card. weatherDay may arrive later; we re-render the card when it does. */
-function dayCard({ title, date, config, briefing, weatherDay, loaded }) {
-  const items = [...(needsUmbrella(weatherDay?.pop) ? [UMBRELLA] : []), ...briefing.supplies];
+/** Chips for the events on one day ("📝 Math test"). */
+export function eventChips(events) {
+  if (!events.length) return null;
+  return h('ul', { class: 'chips' },
+    events.map((e) => h('li', { class: `chip type-${e.type}` }, `${EVENT_TYPES[e.type]?.icon || '📌'} ${eventTitle(e)}`)));
+}
+
+/** One day's card. weatherDay may arrive later; the card is redrawn when it does. */
+function dayCard({ title, date, ctx, briefing, weatherDay, loaded }) {
+  const { config, prefs, events } = ctx;
+  const items = [...(needsUmbrella(weatherDay?.pop, prefs.umbrellaPop) ? [UMBRELLA] : []), ...briefing.supplies];
   return h('section', { class: 'card day' },
     h('div', { class: 'day-head' },
       h('div', {},
         h('p', { class: 'eyebrow' }, title),
         h('h2', {}, formatDate(date))),
       badge(briefing)),
-    weatherLine(weatherDay, loaded),
+    weatherLine(weatherDay, loaded, prefs.umbrellaPop),
+    eventChips(eventsOn(events, date)),
     briefing.type !== 'OFF' && [
       h('h3', {}, 'Classes'),
       classList(briefing.type, config),
@@ -85,15 +107,39 @@ function dayCard({ title, date, config, briefing, weatherDay, loaded }) {
     ]);
 }
 
+/** "Coming up": events in the next two weeks after `after`, so they don't repeat the day cards. */
+function comingUp(ctx, today, after) {
+  const list = upcoming(ctx.events, today, COMING_UP_DAYS).filter((e) => e.date > after);
+  return h('section', { class: 'card' },
+    h('div', { class: 'card-head' },
+      h('h2', {}, 'Coming up'),
+      h('a', { href: '#calendar', class: 'link' }, 'Calendar →')),
+    list.length
+      ? h('ul', { class: 'upcoming' },
+          list.map((e) => {
+            const d = daysUntil(today, e.date);
+            return h('li', { class: `type-${e.type}` },
+              h('span', { class: `dday ${d <= 3 ? 'soon' : ''}` }, dLabel(d)),
+              h('span', { class: 'up-title' }, `${EVENT_TYPES[e.type]?.icon || '📌'} ${eventTitle(e)}`),
+              h('span', { class: 'up-date muted' }, formatDate(e.date, true)));
+          }))
+      : h('p', { class: 'muted' }, 'Nothing in the next two weeks. Add tests and due dates in the Calendar.'));
+}
+
 function collapsible(label, card) {
   return h('details', { class: 'more' }, h('summary', {}, label), card);
 }
 
-export function renderBriefing(root, config, { onSettings }) {
+/**
+ * container: the main panel. ctx: { config, prefs, events, navigate }.
+ * embedded: true when shown inside the study dashboard (no header, no "Coming up").
+ */
+export function renderBriefing(container, ctx, { embedded = false } = {}) {
+  const { config, prefs } = ctx;
   const now = kstParts();
   const today = now.date;
   const tomorrow = addDays(today, 1);
-  const evening = now.hour >= EVENING_HOUR;
+  const evening = now.hour >= prefs.eveningHour;
   pruneChecks(today);
 
   const todayB = getBriefing(today, config);
@@ -102,11 +148,11 @@ export function renderBriefing(root, config, { onSettings }) {
   const nextB = nextDate ? getBriefing(nextDate, config) : null;
 
   const weatherNote = h('p', { class: 'source muted' });
-  const main = h('main', {});
+  const body = h('div', {});
 
   // weather: undefined while loading, null if none could be loaded.
   function draw(weather) {
-    const card = (opts) => dayCard({ ...opts, config, weatherDay: weather?.days?.[opts.date], loaded: weather !== undefined });
+    const card = (opts) => dayCard({ ...opts, ctx, weatherDay: weather?.days?.[opts.date], loaded: weather !== undefined });
     const todayCard = card({ title: 'Today', date: today, briefing: todayB });
 
     // "Tomorrow" area: tomorrow's card, or a short note + the next school day.
@@ -114,11 +160,9 @@ export function renderBriefing(root, config, { onSettings }) {
     if (tomorrowB.type === 'OFF') {
       const why = tomorrowB.reason === 'weekend' ? 'Weekend' : tomorrowB.holiday?.name || 'Holiday';
       ahead.push(h('p', { class: 'note' }, `No school tomorrow (${why}).`));
+      ahead.push(eventChips(eventsOn(ctx.events, tomorrow)));
       if (nextB) {
-        ahead.push(card({
-          title: `Next school day · in ${Math.round((Date.parse(nextDate) - Date.parse(today)) / 86400000)} days`,
-          date: nextDate, briefing: nextB,
-        }));
+        ahead.push(card({ title: `Next school day · in ${daysUntil(today, nextDate)} days`, date: nextDate, briefing: nextB }));
       }
     } else {
       ahead.push(card({ title: 'Tomorrow', date: tomorrow, briefing: tomorrowB }));
@@ -126,31 +170,28 @@ export function renderBriefing(root, config, { onSettings }) {
 
     // Evening, or a day off today: lead with what's coming. Otherwise lead with today.
     const leadWithNext = evening || todayB.type === 'OFF';
-    main.replaceChildren(...(leadWithNext
-      ? [...ahead, collapsible(`Today · ${todayB.type === 'OFF' ? 'No school' : `${todayB.type}-day`}`, todayCard)]
-      : [todayCard, collapsible(tomorrowB.type === 'OFF' ? 'Next school day' : 'Tomorrow preview', h('div', {}, ahead))]));
+    fill(body,
+      leadWithNext
+        ? [ahead, collapsible(`Today · ${todayB.type === 'OFF' ? 'No school' : `${todayB.type}-day`}`, todayCard)]
+        : [todayCard, collapsible(tomorrowB.type === 'OFF' ? 'Next school day' : 'Tomorrow preview', h('div', {}, ahead))],
+      !embedded && comingUp(ctx, today, nextDate || tomorrow));
 
-    weatherNote.replaceChildren(...(weather?.sources?.length
-      ? ['Weather for Seoul · Source: ', ...weather.sources.flatMap((s, i) => [
-          i ? ', ' : '',
-          h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.name)])]
-      : []));
+    fill(weatherNote, weatherCredit(weather));
   }
 
-  root.replaceChildren(
-    h('header', { class: 'top' },
+  fill(container,
+    !embedded && h('header', { class: 'top' },
       h('div', {},
         h('p', { class: 'eyebrow' }, evening ? 'Good evening' : 'Good morning'),
-        h('h1', {}, formatDate(today))),
-      h('button', { class: 'ghost icon', 'aria-label': 'Settings', onclick: onSettings }, '⚙️')),
-    main,
+        h('h1', {}, formatDate(today)))),
+    body,
     h('footer', {}, weatherNote));
 
   draw(undefined);
   getWeather([...new Set([today, tomorrow, nextDate].filter(Boolean))]).then((weather) => {
     // Keep any <details> the user opened while weather was loading.
-    const wasOpen = main.querySelector('details')?.open;
+    const wasOpen = body.querySelector('details')?.open;
     draw(weather ?? null);
-    if (wasOpen) main.querySelector('details').open = true;
+    if (wasOpen) body.querySelector('details').open = true;
   });
 }

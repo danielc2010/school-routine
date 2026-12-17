@@ -15,12 +15,53 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+/** Replace an element's children; skips null/false and flattens arrays like h(). */
+export function fill(el, ...children) {
+  el.replaceChildren();
+  append(el, children);
+  return el;
+}
+
 function append(el, children) {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
     if (Array.isArray(c)) append(el, c);
     else el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
+}
+
+/** 'auto' follows the phone's light/dark setting. */
+export function applyTheme(theme) {
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+}
+
+/** Small message at the bottom of the screen that fades out. */
+export function toast(message) {
+  document.querySelector('.toast')?.remove();
+  const el = h('div', { class: 'toast', role: 'status' }, message);
+  document.body.append(el);
+  setTimeout(() => el.classList.add('hide'), 1600);
+  setTimeout(() => el.remove(), 2000);
+}
+
+/** Labelled segmented control. options: [{ value, label }] */
+export function segmented(label, options, value, onChange) {
+  const buttons = options.map((o) =>
+    h('button', {
+      type: 'button',
+      class: `seg ${o.value === value ? 'on' : ''}`,
+      'aria-pressed': String(o.value === value),
+      onclick: () => {
+        for (const b of buttons) {
+          const on = b === buttons[options.indexOf(o)];
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        }
+        onChange(o.value);
+      },
+    }, o.label));
+  return h('div', { class: 'segmented', role: 'group', 'aria-label': label }, buttons);
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

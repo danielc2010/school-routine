@@ -35,8 +35,9 @@ const splitItems = (text) => text.split(',').map((s) => s.trim()).filter(Boolean
 /**
  * root: element to render into. existing: saved config or null.
  * onSave(config) is called with the cleaned config. onCancel is optional.
+ * embedded: shown inside Preferences (no page header, no scroll jump).
  */
-export function renderSetup(root, existing, { onSave, onCancel }) {
+export function renderSetup(root, existing, { onSave, onCancel, embedded = false }) {
   const today = kstParts().date;
   const state = existing ? structuredClone(existing) : defaults(today);
   // Keep supply text as typed (e.g. trailing comma) until saved.
@@ -188,10 +189,10 @@ export function renderSetup(root, existing, { onSave, onCancel }) {
     }, `${t}-day`));
 
   const form = h('form', { class: 'setup', onsubmit: save },
-    h('header', { class: 'top' },
+    !embedded && h('header', { class: 'top' },
       h('div', {},
         h('p', { class: 'eyebrow' }, 'Daily Routine'),
-        h('h1', {}, existing ? 'Settings' : 'Set up once'),
+        h('h1', {}, existing ? 'School setup' : 'Set up once'),
         h('p', { class: 'muted' }, 'Fill this in one time. After that, just open the app each morning and evening.'))),
     timetable('A'),
     timetable('B'),
@@ -222,5 +223,5 @@ export function renderSetup(root, existing, { onSave, onCancel }) {
   refreshSubjects();
   drawHolidays();
   refreshPreview();
-  window.scrollTo(0, 0);
+  if (!embedded) window.scrollTo(0, 0);
 }

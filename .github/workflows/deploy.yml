@@ -4,9 +4,10 @@ on:
   push:
     branches: [main]
   schedule:
-    # Refresh the weather twice a day (times are UTC; Korea is UTC+9).
-    - cron: '30 20 * * *'   # 05:30 KST — morning briefing
-    - cron: '30 8 * * *'    # 17:30 KST — evening preview of tomorrow
+    # Refresh the weather every 3 hours, ~20 min after each new KMA forecast
+    # (KMA issues at 02, 05, 08, 11, 14, 17, 20, 23 KST). Cron is UTC; Korea is UTC+9:
+    # UTC 02,05,08,11,14,17,20,23 = KST 11,14,17,20,23,02,05,08.
+    - cron: '20 2-23/3 * * *'
   workflow_dispatch: {}     # "Run workflow" button on the Actions tab
 
 permissions:

@@ -11,8 +11,8 @@ export const SEOUL_GRID = { nx: 60, ny: 127 };
 /** Rain chance (%) at or above which "Bring an umbrella" is added. */
 export const UMBRELLA_POP = 50;
 
-export function needsUmbrella(pop) {
-  return typeof pop === 'number' && pop >= UMBRELLA_POP;
+export function needsUmbrella(pop, threshold = UMBRELLA_POP) {
+  return typeof pop === 'number' && pop >= threshold;
 }
 
 // Forecasts are issued 8 times a day and published about 10 minutes later.

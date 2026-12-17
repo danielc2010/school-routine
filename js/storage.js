@@ -1,5 +1,7 @@
 // Everything the app remembers lives in this browser's localStorage.
 
+import { DEFAULT_STUDY } from './studyplan.js';
+
 const CONFIG_KEY = 'routine.config.v1';
 const CHECKS_KEY = 'routine.checks.v1';
 
@@ -55,6 +57,44 @@ export function pruneChecks(today) {
   for (const date of Object.keys(all)) if (date < today) delete all[date];
   write(CHECKS_KEY, all);
 }
+
+// ---------- Preferences ----------
+
+const PREFS_KEY = 'routine.prefs.v1';
+
+export const DEFAULT_PREFS = {
+  theme: 'auto',      // 'auto' | 'light' | 'dark'
+  eveningHour: 17,    // from this hour the Today screen leads with tomorrow
+  umbrellaPop: 50,    // rain chance (%) that adds "Bring an umbrella"
+  mode: 'normal',     // 'normal' | 'testweek' (beta)
+  study: { ...DEFAULT_STUDY },
+};
+
+export function loadPrefs() {
+  const saved = read(PREFS_KEY, {});
+  return { ...DEFAULT_PREFS, ...saved, study: { ...DEFAULT_STUDY, ...(saved.study || {}) } };
+}
+
+/** Merge `changes` into the saved preferences and return the result. */
+export function updatePrefs(changes) {
+  const next = { ...loadPrefs(), ...changes };
+  write(PREFS_KEY, next);
+  return next;
+}
+
+// ---------- Calendar events ----------
+
+const EVENTS_KEY = 'routine.events.v1';
+
+export function loadEvents() {
+  return read(EVENTS_KEY, []);
+}
+
+export function saveEvents(events) {
+  write(EVENTS_KEY, events);
+}
+
+// ---------- Cache ----------
 
 export function cacheGet(key, maxAgeMs) {
   const hit = read(`routine.cache.${key}`, null);
