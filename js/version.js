@@ -3,6 +3,14 @@
 
 export const CHANGELOG = [
   {
+    version: '1.2.1 alpha',
+    date: '2026-12-18',
+    changes: [
+      'Canvas works on the website and your phone: just enter your Canvas address and token',
+      'Clearer message when your Canvas token has expired',
+    ],
+  },
+  {
     version: '1.2 alpha',
     date: '2026-12-18',
     changes: [

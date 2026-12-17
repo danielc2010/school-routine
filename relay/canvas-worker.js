@@ -53,7 +53,11 @@ export default {
     if (!token) return reply(400, { error: 'no token' }, headers);
 
     const r = await fetch(target, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'User-Agent': 'DailyRoutine-CanvasRelay/1.0',
+      },
       redirect: 'manual',
     });
     const out = { ...headers, 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' };

@@ -3,7 +3,7 @@
 // Reads the Canvas Planner API with your personal access token. Canvas doesn't let other
 // websites call it from the browser (CORS), so requests go through a small relay:
 //   - on localhost: the dev server (scripts/serve.mjs → /canvas-relay)
-//   - on the website: your own Cloudflare Worker (relay/canvas-worker.js), set in Preferences
+//   - on the website: the app's Cloudflare Worker (relay/canvas-worker.js, DEFAULT_RELAY below)
 // The token is saved only in this browser. The relay passes it on and keeps nothing.
 
 import { kstParts } from './time.js';
@@ -61,9 +61,12 @@ export function normalizeBase(input) {
 }
 
 /** Relay address to use: your Worker if set, else the dev server on localhost, else none. */
+/** The app's own relay (relay/canvas-worker.js on Cloudflare). Not a secret: it only answers this site. */
+export const DEFAULT_RELAY = 'https://canvas-relay.seongohcho0713.workers.dev';
+
 export function relayFor(settings) {
   if (settings?.relay) return settings.relay;
-  return IS_LOCAL ? '/canvas-relay' : null;
+  return IS_LOCAL ? '/canvas-relay' : DEFAULT_RELAY;
 }
 
 // ---------- Talking to Canvas ----------
@@ -85,7 +88,7 @@ async function get(url, token, relay) {
     }
   } catch {
     throw new Error(relay
-      ? 'Could not reach the relay. Check the relay address and your internet connection.'
+      ? 'Could not reach Canvas. Check your internet connection and try again.'
       : 'Canvas blocks direct requests from websites. Add your relay address in Preferences → Canvas.');
   }
   if (!res.ok) {

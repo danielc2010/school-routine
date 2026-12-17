@@ -4,22 +4,10 @@
 import { h, fill, toast, formatDate } from '../dom.js';
 import { kstParts } from '../time.js';
 import {
-  IS_LOCAL, normalizeBase, loadSettings, saveSettings, loadData, syncCanvas, disconnect,
-  testSuggestions, relayFor, loadSyncError,
+  normalizeBase, loadSettings, saveSettings, loadData, syncCanvas, disconnect,
+  testSuggestions, loadSyncError,
 } from '../canvas.js';
 import { loadEvents } from '../storage.js';
-
-/** Relay address as typed -> clean https URL (or null if empty / invalid). */
-function normalizeRelay(input) {
-  const s = (input || '').trim();
-  if (!s) return null;
-  try {
-    const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
-    return u.protocol === 'https:' ? u.href.replace(/\/$/, '') : null;
-  } catch {
-    return null;
-  }
-}
 
 function syncedText(iso) {
   const t = kstParts(new Date(iso));
@@ -38,10 +26,6 @@ export function renderCanvasPrefs(container, ctx) {
   const tokenInput = h('input', {
     type: 'password', autocomplete: 'off', 'aria-label': 'Canvas access token',
     placeholder: connected ? 'Saved on this device · paste a new one to replace' : 'Paste your access token',
-  });
-  const relayInput = h('input', {
-    type: 'text', placeholder: 'https://your-relay.workers.dev', value: settings?.relay || '',
-    autocomplete: 'off', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Relay address',
   });
   const error = h('p', { class: 'error', role: 'alert' });
   const status = h('div', {});
@@ -64,7 +48,6 @@ export function renderCanvasPrefs(container, ctx) {
       h('p', { class: 'muted' }, data?.syncedAt
         ? `Synced ${syncedText(data.syncedAt)} · ${upcomingCount} to do · ${toAdd} test${toAdd === 1 ? '' : 's'} to add in Calendar`
         : 'Not synced yet.'),
-      !relayFor(s) && h('p', { class: 'error' }, 'Add a relay address below: Canvas blocks requests that come straight from a website.'),
       message
         ? h('p', { class: message.ok ? 'ok' : 'error' }, message.text)
         : lastError && h('p', { class: 'error' }, `Last sync failed: ${lastError.message}`),
@@ -94,12 +77,10 @@ export function renderCanvasPrefs(container, ctx) {
     error.textContent = '';
     const base = normalizeBase(baseInput.value);
     const token = tokenInput.value.trim() || settings?.token;
-    const relay = normalizeRelay(relayInput.value);
     if (!base) { error.textContent = 'Enter your Canvas address, e.g. yourschool.instructure.com'; return; }
     if (!token) { error.textContent = 'Paste your access token.'; return; }
-    if (relayInput.value.trim() && !relay) { error.textContent = 'The relay address must start with https://'; return; }
 
-    saveSettings({ base, token, ...(relay ? { relay } : {}) });
+    saveSettings({ base, token });
     tokenInput.value = '';
     tokenInput.placeholder = 'Saved on this device · paste a new one to replace';
     baseInput.value = base;
@@ -129,20 +110,15 @@ export function renderCanvasPrefs(container, ctx) {
         h('label', { class: 'field' },
           h('span', { class: 'field-label' }, 'Access token'),
           h('span', { class: 'muted' }, 'In Canvas: Account → Settings → "+ New Access Token". Give it an expiry date.'),
-          tokenInput),
-        h('label', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Relay address'),
-          h('span', { class: 'muted' }, IS_LOCAL
-            ? 'Not needed on this computer: the local server relays for you. Needed on the website (see the README).'
-            : 'Canvas only answers through a relay. Your own free Cloudflare Worker (see the README).'),
-          relayInput)),
+          tokenInput)),
       error,
       h('div', { class: 'row' }, saveBtn)),
 
     h('section', { class: 'card' },
       h('h2', {}, 'Privacy'),
       h('p', { class: 'muted' }, 'Your token and your Canvas work are saved only in this browser on this device — '
-        + 'not on GitHub, not on the website. The relay passes each request on to Canvas and keeps nothing. '
+        + 'not on GitHub, not on the website. Requests go through the app\'s small relay, which passes them '
+        + 'on to Canvas and keeps nothing. '
         + 'Disconnect, or delete the token in Canvas, to stop access at any time.')));
 
   drawStatus();

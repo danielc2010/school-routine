@@ -90,15 +90,16 @@ Canvas의 과제·마감일이 Calendar와 Today에 표시되고, 시험·퀴즈
 - 토큰과 Canvas 데이터는 **이 기기 브라우저에만** 저장됩니다. GitHub에도, 웹사이트에도 올라가지 않습니다.
 - Canvas는 웹사이트에서 직접 API를 부르는 것을 막기 때문에(CORS) **중계(relay)**가 필요합니다.
   - 내 컴퓨터(`npm start`): 로컬 서버가 대신 중계하므로 설정할 것이 없습니다.
-  - 웹사이트(휴대폰): 무료 **Cloudflare Worker**를 한 번 만들어 둡니다.
+  - 웹사이트(휴대폰): Cloudflare Worker `https://canvas-relay.seongohcho0713.workers.dev`가 중계합니다. 앱에 주소가 들어 있으므로(`js/canvas.js`의 `DEFAULT_RELAY`) 휴대폰에서는 **Preferences → Canvas**에 Canvas 주소와 토큰만 넣으면 됩니다.
 
-### Cloudflare Worker 만들기 (한 번, 약 5분)
+### Relay 수정·다시 올리기
 
-1. https://dash.cloudflare.com 에서 무료 계정을 만듭니다.
-2. **Workers & Pages → Create → Worker**를 선택하고 이름(예: `canvas-relay`)을 정한 뒤 **Deploy**.
-3. **Edit code**를 눌러 기존 코드를 모두 지우고, 이 저장소의 `relay/canvas-worker.js` 내용을 붙여넣은 뒤 **Deploy**.
-4. 화면에 나온 주소(`https://canvas-relay.<이름>.workers.dev`)를 복사합니다.
-5. 휴대폰 앱 → **Preferences → Canvas**에서 Canvas 주소, 액세스 토큰, **Relay address**에 위 주소를 넣고 **Connect**.
+`relay/canvas-worker.js`를 고친 뒤:
+
+```
+npx wrangler login
+npx wrangler deploy --config relay/wrangler.toml
+```
 
 Worker는 GET 요청만, `*.instructure.com`의 `/api/v1/` 주소로만, 이 사이트(`danielc2010.github.io`)에서 온 요청만 전달하며 토큰을 저장하거나 기록하지 않습니다. 토큰은 Canvas의 *Account → Settings*에서 언제든 삭제할 수 있습니다.
 
