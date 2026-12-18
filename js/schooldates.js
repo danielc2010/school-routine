@@ -3,6 +3,6 @@
 // A/B timetable) instead of a break. Pure data, no imports.
 
 export const SCHOOL_HOLIDAYS = [
-  { start: '2026-12-24', end: '2027-01-04', name: 'Winter break' },
+  { start: '2026-12-24', end: '2027-01-03', name: 'Winter break' }, // back to school Mon Jan 4
   { start: '2027-01-11', end: '2027-01-15', name: 'Fall final exams', exams: true },
 ];

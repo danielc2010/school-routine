@@ -7,6 +7,8 @@ export const CHANGELOG = [
     date: '2026-12-18',
     changes: [
       'Fall final exams (Jan 11–15) are exam days with no A/B, skipped in the A/B count like a break',
+      'Winter break ends Jan 3; school is back Mon Jan 4',
+      'New Calendar items start at Normal priority (High by itself for a midterm, final or exam)',
     ],
   },
   {

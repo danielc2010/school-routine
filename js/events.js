@@ -21,12 +21,17 @@ export const PRIORITIES = {
   low: { label: 'Low', rank: 2 },
 };
 
-/** Tests, quizzes, midterms and finals are high priority unless you changed it. */
-export const defaultPriority = (type) => (type === 'test' ? 'high' : 'normal');
+/** Midterms, finals and exams: suggested as High when you add them. */
+export const MAJOR_EXAM_RE = /\b(finals?|mid-?terms?|exams?|examinations?)\b/i;
 
+/** Priority the add form starts on: Normal, or High when the title names a midterm/final/exam. */
+export const defaultPriority = (type, title = '') =>
+  (type !== 'event' && MAJOR_EXAM_RE.test(title) ? 'high' : 'normal');
+
+/** Saved priority; items saved without one (older tests, Canvas exams) count as High. */
 export function priorityOf(e) {
   if (PRIORITIES[e.priority]) return e.priority;
-  return e.exam ? 'high' : defaultPriority(e.type);
+  return e.exam || e.type === 'test' ? 'high' : 'normal';
 }
 
 // ---------- Repeat ----------

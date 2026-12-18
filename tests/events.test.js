@@ -1,8 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repeatDates, priorityOf, eventsOn, upcoming, MAX_REPEATS } from '../js/events.js';
+import { repeatDates, priorityOf, eventsOn, upcoming, MAX_REPEATS, defaultPriority } from '../js/events.js';
 
-test('tests (and Canvas exams) are high priority by default; others normal', () => {
+test('the add form starts on Normal, and High for a midterm/final/exam title', () => {
+  assert.equal(defaultPriority('test'), 'normal');
+  assert.equal(defaultPriority('test', 'Unit 4 quiz'), 'normal');
+  assert.equal(defaultPriority('test', 'Math Midterm'), 'high');
+  assert.equal(defaultPriority('assignment', 'Final project'), 'high');
+  assert.equal(defaultPriority('test', 'Chemistry final exam'), 'high');
+  assert.equal(defaultPriority('event', 'Exam review party'), 'normal');
+});
+
+test('saved items without a priority: tests and Canvas exams High; others Normal', () => {
   assert.equal(priorityOf({ type: 'test' }), 'high');
   assert.equal(priorityOf({ type: 'assignment' }), 'normal');
   assert.equal(priorityOf({ type: 'assignment', exam: true }), 'high');

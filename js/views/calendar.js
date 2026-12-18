@@ -98,12 +98,19 @@ export function renderCalendar(container, ctx) {
     let priorityTouched = false;
     const subjectList = h('datalist', { id: 'cal-subjects' }, subjectsOf(config).map((s) => h('option', { value: s })));
     const subject = h('input', { type: 'text', list: 'cal-subjects', placeholder: 'Subject (e.g. Math)', 'aria-label': 'Subject', autocapitalize: 'words' });
-    const title = h('input', { type: 'text', placeholder: 'Title (e.g. Midterm, Unit 4 quiz)', 'aria-label': 'Title' });
+    // Starts on Normal; switches to High by itself when the title names a midterm, final or exam
+    // (until you pick a priority yourself).
+    const suggestPrio = () => {
+      if (priorityTouched) return;
+      prioSel.value = defaultPriority(type, title.value);
+      paintPrio();
+    };
+    const title = h('input', { type: 'text', placeholder: 'Title (e.g. Midterm, Unit 4 quiz)', 'aria-label': 'Title', oninput: () => suggestPrio() });
     const err = h('p', { class: 'error', role: 'alert' });
     const prioSel = h('select', {
-      class: `prio-sel prio-${defaultPriority(type)}`, 'aria-label': 'Priority',
+      class: 'prio-sel prio-normal', 'aria-label': 'Priority',
       onchange: () => { priorityTouched = true; paintPrio(); },
-    }, Object.entries(PRIORITIES).map(([k, v]) => h('option', { value: k, selected: k === defaultPriority(type) }, `${v.label} priority`)));
+    }, Object.entries(PRIORITIES).map(([k, v]) => h('option', { value: k, selected: k === 'normal' }, `${v.label} priority`)));
     const paintPrio = () => { prioSel.className = `prio-sel prio-${prioSel.value}`; };
     const typeSel = h('select', {
       'aria-label': 'Type',
@@ -111,7 +118,7 @@ export function renderCalendar(container, ctx) {
         type = e.target.value;
         subject.hidden = type === 'event';
         title.placeholder = type === 'event' ? 'Title (e.g. Field trip)' : type === 'test' ? 'Title (e.g. Midterm, Unit 4 quiz)' : 'Title (e.g. Essay due)';
-        if (!priorityTouched) { prioSel.value = defaultPriority(type); paintPrio(); }
+        suggestPrio();
       },
     }, Object.entries(EVENT_TYPES).map(([k, v]) => h('option', { value: k, selected: k === type }, `${v.icon} ${v.label}`)));
 
