@@ -10,7 +10,7 @@ import { renderCalendar } from './views/calendar.js';
 import { renderStudy } from './views/study.js';
 import { renderPrefs } from './views/prefs.js';
 import { kstParts } from './time.js';
-import { canvasEvents, autoSync } from './canvas.js';
+import { canvasEvents, syncCanvas, loadSettings } from './canvas.js';
 
 const root = document.getElementById('app');
 
@@ -62,7 +62,55 @@ function sidebar(route, prefs) {
           },
           h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, n.icon),
           h('span', { class: 'nav-label' }, n.label),
-          n.id === 'study' && prefs.mode === 'testweek' && h('span', { class: 'nav-dot', title: 'Test week mode is on' }))))));
+          n.id === 'study' && prefs.mode === 'testweek' && h('span', { class: 'nav-dot', title: 'Test week mode is on' }))))),
+    syncButton());
+}
+
+// ---------- Sync: Canvas + weather, by hand (sidebar button) or every few minutes ----------
+
+let lastSync = 0;      // ms; when the last sync finished
+let syncing = false;
+
+const hm = (ms) => {
+  const t = kstParts(new Date(ms));
+  return `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
+};
+
+function syncButton() {
+  return h('button', {
+    type: 'button', class: `nav-item sync-btn${syncing ? ' spinning' : ''}`,
+    title: lastSync ? `Last synced ${hm(lastSync)}` : 'Sync Canvas and weather',
+    'aria-label': 'Sync now',
+    disabled: syncing,
+    onclick: () => syncNow({ manual: true }),
+  },
+  h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '🔄'),
+  h('span', { class: 'nav-label' }, syncing ? 'Syncing…' : 'Sync'),
+  h('span', { class: 'nav-sub' }, lastSync ? hm(lastSync) : ''));
+}
+
+const typing = () => document.activeElement?.matches?.('input, select, textarea');
+
+/** Sync Canvas (if connected) and redraw so the weather reloads too. */
+async function syncNow({ manual = false } = {}) {
+  if (syncing || !loadConfig()) return;
+  syncing = true;
+  if (manual) render();
+  let error = null;
+  if (loadSettings()?.token) {
+    try { await syncCanvas(); } catch (e) { error = e; }
+  }
+  syncing = false;
+  lastSync = Date.now();
+  // A background sync never wipes a half-filled form; a tap always redraws.
+  if (manual || (!typing() && currentRoute() !== 'prefs')) render();
+  if (manual) toast(error ? `Canvas: ${error.message}` : 'Synced ✓');
+}
+
+/** Every minute: sync when the interval from Preferences has passed (0 = off). */
+function syncIfDue() {
+  const minutes = loadPrefs().syncMinutes;
+  if (minutes > 0 && document.visibilityState === 'visible' && Date.now() - lastSync >= minutes * 60 * 1000) syncNow();
 }
 
 function render() {
@@ -106,15 +154,9 @@ function refreshIfStale() {
   if (currentRoute() === 'today' && loadConfig() && shownFor !== todayStamp(loadPrefs())) render();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { refreshIfStale(); syncCanvasQuietly(); }
+  if (document.visibilityState === 'visible') { refreshIfStale(); syncIfDue(); }
 });
 
-// Canvas: refresh your work in the background when the app opens (at most every 3 hours).
-// Redraw only when nothing is being typed, so a sync never wipes a half-filled form.
-async function syncCanvasQuietly() {
-  if (!(await autoSync())) return;
-  const typing = document.activeElement?.matches?.('input, select, textarea');
-  if (!typing && loadConfig() && currentRoute() !== 'prefs') render();
-}
-syncCanvasQuietly();
-setInterval(refreshIfStale, 60 * 1000);
+// Sync when the app opens, then every N minutes (Preferences → General; 20 by default).
+syncNow();
+setInterval(() => { refreshIfStale(); syncIfDue(); }, 60 * 1000);

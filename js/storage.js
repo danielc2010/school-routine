@@ -67,6 +67,7 @@ export const DEFAULT_PREFS = {
   eveningHour: 17,    // from this hour the Today screen leads with tomorrow
   umbrellaPop: 50,    // rain chance (%) that adds "Bring an umbrella"
   mode: 'normal',     // 'normal' | 'testweek'
+  syncMinutes: 20,    // sync Canvas + weather every N minutes while the app is open (0 = off)
   study: { ...DEFAULT_STUDY },
 };
 

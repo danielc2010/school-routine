@@ -93,7 +93,8 @@ export function renderCanvasPrefs(container, ctx) {
     h('section', { class: 'card' },
       h('h2', {}, 'Canvas'),
       h('p', { class: 'muted' }, 'Your Canvas assignments and due dates show in the Calendar and on Today, and tests, quizzes '
-        + 'and exams are suggested for your Calendar. Syncs when you open the app (every 3 hours at most).'),
+        + 'and exams are suggested for your Calendar. Syncs when you open the app, every few minutes '
+        + '(Preferences → General), or when you tap 🔄 Sync.'),
       status),
 
     h('form', { class: 'card', onsubmit: save },

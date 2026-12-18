@@ -3,6 +3,15 @@
 
 export const CHANGELOG = [
   {
+    version: '1.3.3 alpha',
+    date: '2026-12-18',
+    changes: [
+      '🔄 Sync button at the bottom of the menu: refreshes Canvas and the weather',
+      'Syncs automatically every 20 minutes while the app is open (change it in Preferences → General)',
+      'Korean public holidays moved to Preferences → General',
+    ],
+  },
+  {
     version: '1.3.2 alpha',
     date: '2026-12-18',
     changes: [

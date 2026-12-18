@@ -4,6 +4,7 @@ import { h, fill, segmented, toast, applyTheme } from '../dom.js';
 import { updatePrefs, saveConfig } from '../storage.js';
 import { renderSetup } from './setup.js';
 import { renderCanvasPrefs } from './canvasprefs.js';
+import { koreanHolidaysCard } from './holidayprefs.js';
 import { APP_VERSION, CHANGELOG } from '../version.js';
 
 let tab = 'general'; // remembered while the app is open
@@ -45,6 +46,16 @@ function general(ctx) {
           p.eveningHour, hours, (eveningHour) => save({ eveningHour })),
         select('Add "Bring an umbrella" when rain chance is', null,
           p.umbrellaPop, pops, (umbrellaPop) => save({ umbrellaPop })))),
+
+    h('section', { class: 'card' },
+      h('h2', {}, 'Sync'),
+      select('Sync Canvas and weather automatically', 'While the app is open. You can also tap 🔄 Sync in the menu any time.',
+        p.syncMinutes,
+        [[10, 'Every 10 minutes'], [20, 'Every 20 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour'],
+          [180, 'Every 3 hours'], [0, 'Off (only when I tap Sync)']],
+        (syncMinutes) => save({ syncMinutes }))),
+
+    koreanHolidaysCard(ctx),
 
     h('section', { class: 'card' },
       h('h2', {}, 'Your data'),

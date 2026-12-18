@@ -111,6 +111,13 @@ body {
 .nav-item.active { background: var(--a-soft); color: var(--a); }
 .nav-icon { font-size: 1.35rem; line-height: 1; }
 .nav-label { text-align: center; line-height: 1.1; }
+/* Sync button: bottom of the sidebar (last item of the tab bar on phones). */
+.sync-btn { margin-top: auto; border: 0; background: transparent; font: inherit; font-size: .66rem; font-weight: 600; width: 100%; }
+.sync-btn:disabled { cursor: progress; }
+.sync-btn.spinning .nav-icon { animation: spin 1s linear infinite; }
+.nav-sub { font-size: .62rem; font-weight: 500; color: var(--muted); min-height: 1em; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-btn.spinning .nav-icon { animation: none; } }
 .nav-dot { position: absolute; top: 7px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--test); border: 2px solid var(--card); }
 
 .panel {
@@ -131,8 +138,11 @@ body {
     border-top: 1px solid var(--line);
   }
   .brand { display: none; }
-  .sidebar ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; width: 100%; }
+  .sidebar { gap: 2px; }
+  .sidebar ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: 4; min-width: 0; }
   .nav-item { min-height: 50px; padding: 5px 2px; font-size: .7rem; }
+  .sync-btn { flex: 1; width: auto; margin-top: 0; }
+  .nav-sub { display: none; }
   .nav-icon { font-size: 1.25rem; }
   .nav-dot { top: 5px; right: calc(50% - 20px); }
   .panel {
@@ -161,6 +171,7 @@ body {
   .sidebar { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: 12px; }
   .brand { justify-items: start; padding-left: 10px; }
   .nav-item { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 12px; font-size: .95rem; min-height: 44px; }
+  .sync-btn .nav-sub { margin-left: auto; font-size: .75rem; }
   .nav-dot { top: 50%; right: 12px; transform: translateY(-50%); }
   .panel { padding-left: 24px; padding-right: 24px; }
 }

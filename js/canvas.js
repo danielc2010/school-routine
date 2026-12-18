@@ -14,7 +14,7 @@ const DATA_KEY = 'routine.canvasdata.v1';    // { syncedAt, name, items }
 const DISMISSED_KEY = 'routine.canvasdismissed.v1'; // [item id] suggestions you said no to
 const ERROR_KEY = 'routine.canvaserror.v1';  // { at, message } of the last failed sync
 const MAX_PAGES = 5;
-export const AUTO_SYNC_MS = 3 * 3600 * 1000;
+// When to sync is up to the app (js/app.js: on open, then every few minutes, or the Sync button).
 
 export const IS_LOCAL = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 
@@ -209,20 +209,6 @@ export async function syncCanvas() {
 /** The last sync failure ({ at, message }), cleared by the next successful sync. */
 export const loadSyncError = () => read(ERROR_KEY, null);
 
-/** Sync in the background if connected and the last sync is older than 3 hours. True if it synced. */
-export async function autoSync() {
-  const s = loadSettings();
-  if (!s?.base || !s?.token || !relayFor(s)) return false;
-  // Wait 3 hours after a sync — or after a failed try, so a bad token isn't retried on every open.
-  const last = Math.max(Date.parse(loadData()?.syncedAt || 0), Date.parse(loadSyncError()?.at || 0));
-  if (Date.now() - last < AUTO_SYNC_MS) return false;
-  try {
-    await syncCanvas();
-  } catch {
-    /* saved by syncCanvas; shown in Calendar and Preferences → Canvas */
-  }
-  return true; // something changed either way (new data, or a new error to show)
-}
 
 // ---------- Canvas work as calendar items ----------
 

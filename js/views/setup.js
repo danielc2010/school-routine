@@ -1,9 +1,8 @@
 // One-time setup: A/B timetables, supplies per subject, reference day, holidays.
 
 import { h, formatDate } from '../dom.js';
-import { getDayInfo, addDays, isWeekend } from '../schedule.js';
+import { getDayInfo } from '../schedule.js';
 import { kstParts } from '../time.js';
-import { KR_HOLIDAYS, KR_HOLIDAY_YEARS } from '../krholidays.js';
 
 const DEFAULT_PERIODS = 6;
 
@@ -18,15 +17,6 @@ function defaults(today) {
     schoolOpenOn: [],
   };
 }
-
-const rangeText = (hd) => hd.end
-  ? `${formatDate(hd.start, true)} – ${formatDate(hd.end, true)}`
-  : formatDate(hd.start, true);
-/** True if any day of the holiday is Mon–Fri (weekend-only ones don't change anything). */
-const touchesWeekday = (hd) => {
-  for (let d = hd.start; d <= (hd.end || hd.start); d = addDays(d, 1)) if (!isWeekend(d)) return true;
-  return false;
-};
 
 /** Unique subject names across both timetables, in order of first appearance. */
 function subjectsOf(state) {
@@ -104,31 +94,6 @@ export function renderSetup(root, existing, { onSave, onCancel, embedded = false
     } catch {
       preview.textContent = '';
     }
-  }
-
-  // Korean public holidays: on/off, plus "No school" per holiday (untick = school is open).
-  const krList = h('ul', { class: 'kr-list' });
-  function drawKorean() {
-    const upcoming = KR_HOLIDAYS.filter((hd) => (hd.end || hd.start) >= today && touchesWeekday(hd));
-    krList.hidden = !state.koreanHolidays;
-    krList.replaceChildren(...upcoming.map((hd) => {
-      const open = state.schoolOpenOn.includes(hd.start);
-      return h('li', { class: open ? 'open' : '' },
-        h('label', { class: 'check-row' },
-          h('input', {
-            type: 'checkbox',
-            checked: !open,
-            'aria-label': `No school on ${hd.name}`,
-            onchange: (e) => {
-              state.schoolOpenOn = state.schoolOpenOn.filter((d) => d !== hd.start);
-              if (!e.target.checked) state.schoolOpenOn.push(hd.start);
-              e.target.closest('li').classList.toggle('open', !e.target.checked);
-              refreshPreview();
-            },
-          }),
-          h('span', { class: 'kr-name' }, hd.name),
-          h('span', { class: 'kr-date muted' }, rangeText(hd))));
-    }));
   }
 
   function timetable(type) {
@@ -266,19 +231,7 @@ export function renderSetup(root, existing, { onSave, onCancel, embedded = false
       h('p', { class: 'muted' }, 'Days with no school. They are skipped when counting A/B days. Weekends are skipped automatically.'),
       holidayList,
       h('button', { type: 'button', class: 'ghost', onclick: () => { state.holidays.push({ start: '', end: '', name: '' }); drawHolidays(); } }, '+ Add holiday or break')),
-    h('section', { class: 'card' },
-      h('h2', {}, 'Korean public holidays'),
-      h('label', { class: 'check-row' },
-        h('input', {
-          type: 'checkbox',
-          checked: state.koreanHolidays,
-          onchange: (e) => { state.koreanHolidays = e.target.checked; drawKorean(); refreshPreview(); },
-        }),
-        h('span', {}, 'Skip Korean public holidays automatically')),
-      h('p', { class: 'muted' },
-        `Seollal, Chuseok, substitute holidays, election days and the rest (${KR_HOLIDAY_YEARS[0]}–${KR_HOLIDAY_YEARS.at(-1)}, `
-        + 'from KASI\'s official calendar). Untick any day your school stays open. Holidays that fall on a weekend aren\'t listed.'),
-      krList),
+    embedded && h('p', { class: 'muted' }, 'Korean public holidays are in Preferences → General.'),
     preview,
     error,
     h('div', { class: 'actions' },
@@ -289,7 +242,6 @@ export function renderSetup(root, existing, { onSave, onCancel, embedded = false
   root.replaceChildren(form);
   refreshSubjects();
   drawHolidays();
-  drawKorean();
   refreshPreview();
   if (!embedded) window.scrollTo(0, 0);
 }
