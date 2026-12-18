@@ -9,6 +9,7 @@ import { loadChecks, setCheck, pruneChecks } from '../storage.js';
 import { getWeather } from '../weather.js';
 import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel, priorityOf, PRIORITIES } from '../events.js';
 import { testSuggestions } from '../canvas.js';
+import { schoolEvents } from '../schoolevents.js';
 
 export const UMBRELLA = 'Umbrella';
 const COMING_UP_DAYS = 14;
@@ -82,7 +83,7 @@ export function checklist(date, items) {
 }
 
 /** Your events plus Canvas work not handed in yet. */
-export const allEvents = (ctx) => [...ctx.events, ...(ctx.canvas || [])];
+export const allEvents = (ctx) => [...ctx.events, ...(ctx.canvas || []), ...schoolEvents()];
 
 /** 📝 for tests (incl. Canvas tests not added yet), 📄 assignments, 📌 events. */
 export const iconOf = (e) => (e.exam ? '📝' : EVENT_TYPES[e.type]?.icon || '📌');
@@ -108,8 +109,10 @@ export function upcomingLine(e, today) {
     h('span', { class: `dday ${d <= 3 ? 'soon' : ''}` }, dLabel(d)),
     h('span', { class: 'up-title' }, `${iconOf(e)} ${eventTitle(e)}`, prioTag(e)),
     h('span', { class: 'up-date muted' },
-      formatDate(e.date, true),
-      e.series ? ' · 🔁' : '',
+      e.range && e.range.end !== e.range.start
+        ? `${formatDate(e.date, true)} – ${formatDate(e.range.end, true)}`
+        : formatDate(e.date, true),
+      e.series && !e.range ? ' · 🔁' : '',
       e.source === 'canvas' && e.subject ? ` · ${e.subject}` : '',
       e.status === 'missing' ? h('span', { class: 'cv-status cv-missing' }, 'Missing') : null),
   ];

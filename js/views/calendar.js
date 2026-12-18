@@ -14,6 +14,7 @@ import {
 } from '../canvas.js';
 import { upcomingLine, iconOf, prioTag } from './briefing.js';
 import { setPrefsTab } from './prefs.js';
+import { schoolEvents } from '../schoolevents.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December'];
@@ -51,7 +52,9 @@ export function renderCalendar(container, ctx) {
 
   // Your events + Canvas work. The calendar also shows Canvas work already handed in.
   let shown = [];
-  const refreshShown = () => { shown = [...ctx.events, ...canvasEvents(ctx.events, { includeDone: true })]; };
+  const refreshShown = () => {
+    shown = [...ctx.events, ...canvasEvents(ctx.events, { includeDone: true }), ...schoolEvents()];
+  };
 
   function persist() {
     saveEvents(ctx.events);
@@ -194,6 +197,17 @@ export function renderCalendar(container, ctx) {
       }, '✕'));
   }
 
+  // Built-in school date (e.g. Fall final exams): read-only.
+  function schoolRow(e) {
+    const { start, end } = e.range;
+    return h('li', { class: `type-${e.type} prio-${priorityOf(e)} from-school` },
+      h('span', { class: 'ev-main' },
+        h('span', { class: 'ev-title' }, `${iconOf(e)} ${e.title}`),
+        h('span', { class: 'ev-sub muted' },
+          `School · ${start === end ? formatDate(start, true) : `${formatDate(start, true)} – ${formatDate(end, true)}`}`)),
+      prioTag(e));
+  }
+
   function canvasRow(e) {
     return h('li', { class: `type-${e.type} prio-${priorityOf(e)} from-canvas${isDone(e) ? ' done' : ''}` },
       h('span', { class: 'ev-main' },
@@ -222,7 +236,7 @@ export function renderCalendar(container, ctx) {
         h('span', { class: `pill ${info.type === 'OFF' ? 'off' : `day-${info.type.toLowerCase()}`}` }, what)),
       evs.length
         ? h('ul', { class: 'event-list' },
-            evs.map((e) => (e.source === 'canvas' ? canvasRow(e) : ownRow(e))))
+            evs.map((e) => (e.source === 'canvas' ? canvasRow(e) : e.source === 'school' ? schoolRow(e) : ownRow(e))))
         : h('p', { class: 'muted' }, 'Nothing on this day yet.'),
       addForm());
   }

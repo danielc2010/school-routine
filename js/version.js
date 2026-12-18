@@ -3,6 +3,13 @@
 
 export const CHANGELOG = [
   {
+    version: '1.3.1 alpha',
+    date: '2026-12-18',
+    changes: [
+      'Fall final exams (Jan 11–15, 2027) are in the Calendar as a school date',
+    ],
+  },
+  {
     version: '1.3 alpha',
     date: '2026-12-18',
     changes: [
