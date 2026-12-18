@@ -24,9 +24,12 @@ test('holiday table is well formed', () => {
   }
 });
 
-test('missing setting = off (older setups do not change)', () => {
-  assert.deepEqual(publicHolidays(base), []);
-  assert.equal(getDayInfo('2026-09-24', base).type, 'B'); // Chuseok counted as a school day (A,B,A,B)
+test('missing setting = on; only false turns them off', () => {
+  assert.ok(publicHolidays(base).length > 0);
+  assert.equal(getDayInfo('2026-09-24', base).type, 'OFF'); // Chuseok
+  const off = { ...base, koreanHolidays: false };
+  assert.deepEqual(publicHolidays(off), []);
+  assert.equal(getDayInfo('2026-09-24', off).type, 'B'); // counted as a school day (A,B,A,B)
 });
 
 test('Chuseok 2026 is skipped when turned on', () => {

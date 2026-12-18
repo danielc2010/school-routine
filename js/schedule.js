@@ -4,6 +4,7 @@
 // (days since 1970-01-01, UTC) so there are no time zone or DST surprises.
 
 import { publicHolidays } from './krholidays.js';
+import { SCHOOL_HOLIDAYS } from './schooldates.js';
 
 const MS_PER_DAY = 86400000;
 const MAX_SPAN_DAYS = 3660; // safety limit (~10 years) for day-by-day loops
@@ -44,12 +45,15 @@ export function findHoliday(dateStr, holidays = []) {
   return null;
 }
 
-/** Your own holidays first (their names win), then Korean public holidays if turned on. Cached per config. */
+/** Your own holidays first (their names win), then school breaks, then Korean public holidays
+ *  if turned on. Cached per config. */
 const holidayCache = new WeakMap();
 export function allHolidays(config) {
   let list = holidayCache.get(config);
   if (!list) {
-    list = [...(config.holidays || []), ...publicHolidays(config)];
+    // config.schoolHolidays === false leaves out the built-in breaks (used by tests).
+    const school = config.schoolHolidays === false ? [] : SCHOOL_HOLIDAYS;
+    list = [...(config.holidays || []), ...school, ...publicHolidays(config)];
     holidayCache.set(config, list);
   }
   return list;

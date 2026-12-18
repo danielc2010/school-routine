@@ -66,11 +66,11 @@ export const KR_HOLIDAYS = [
 
 /**
  * The public holidays that count as days off for this config.
- * config.koreanHolidays: true to use them (missing = off, so older setups don't change by surprise).
+ * config.koreanHolidays: on unless set to false in School setup.
  * config.schoolOpenOn: start dates of public holidays your school doesn't take off.
  */
 export function publicHolidays(config) {
-  if (!config?.koreanHolidays) return [];
+  if (!config || config.koreanHolidays === false) return [];
   const open = new Set(config.schoolOpenOn || []);
   return KR_HOLIDAYS.filter((h) => !open.has(h.start));
 }

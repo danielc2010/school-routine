@@ -52,7 +52,7 @@ const splitItems = (text) => text.split(',').map((s) => s.trim()).filter(Boolean
 export function renderSetup(root, existing, { onSave, onCancel, embedded = false }) {
   const today = kstParts().date;
   const state = existing ? structuredClone(existing) : defaults(today);
-  state.koreanHolidays = !!state.koreanHolidays; // older setups: off until switched on
+  state.koreanHolidays = state.koreanHolidays !== false; // on unless you switched it off
   state.schoolOpenOn = [...(state.schoolOpenOn || [])];
   // Keep supply text as typed (e.g. trailing comma) until saved.
   const supplyText = Object.fromEntries(

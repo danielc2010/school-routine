@@ -5,8 +5,11 @@ import {
   weekday, addDays, findHoliday,
 } from '../js/schedule.js';
 
-// Calendar reference: 2026-12-14 is a Monday.
-const base = (extra = {}) => ({ refDate: '2026-12-14', refType: 'A', holidays: [], ...extra });
+// Calendar reference: 2026-12-14 is a Monday. Only the holidays each test lists count here
+// (built-in school breaks and Korean public holidays are tested in their own files).
+const base = (extra = {}) => ({
+  refDate: '2026-12-14', refType: 'A', holidays: [], koreanHolidays: false, schoolHolidays: false, ...extra,
+});
 const typeOf = (date, cfg) => getDayInfo(date, cfg).type;
 
 test('calendar sanity: 2026-12-14 is a Monday', () => {
@@ -97,7 +100,7 @@ test('matches a simple day-by-day count over a whole school year', () => {
     { start: '2026-12-21', end: '2027-01-08' },
     { start: '2027-03-01' },
   ];
-  const cfg = { refDate: '2026-08-31', refType: 'B', holidays };
+  const cfg = { refDate: '2026-08-31', refType: 'B', holidays, koreanHolidays: false, schoolHolidays: false };
   let expected = 'B';
   let first = true;
   for (let d = '2026-08-31'; d <= '2027-06-30'; d = addDays(d, 1)) {
