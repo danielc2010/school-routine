@@ -4,7 +4,7 @@
 import { h, fill, toast, formatDate } from '../dom.js';
 import { kstParts } from '../time.js';
 import {
-  normalizeBase, loadSettings, saveSettings, loadData, syncCanvas, disconnect,
+  CANVAS_BASE, loadSettings, saveSettings, loadData, syncCanvas, disconnect,
   testSuggestions, loadSyncError, loadItems,
 } from '../canvas.js';
 import { loadEvents } from '../storage.js';
@@ -19,10 +19,6 @@ export function renderCanvasPrefs(container, ctx) {
   const settings = loadSettings();
   const connected = !!settings?.token;
 
-  const baseInput = h('input', {
-    type: 'text', placeholder: 'yourschool.instructure.com', value: settings?.base || '',
-    autocomplete: 'off', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Canvas address',
-  });
   const tokenInput = h('input', {
     type: 'password', autocomplete: 'off', 'aria-label': 'Canvas access token',
     placeholder: connected ? 'Saved on this device · paste a new one to replace' : 'Paste your access token',
@@ -75,15 +71,12 @@ export function renderCanvasPrefs(container, ctx) {
   async function save(e) {
     e.preventDefault();
     error.textContent = '';
-    const base = normalizeBase(baseInput.value);
     const token = tokenInput.value.trim() || settings?.token;
-    if (!base) { error.textContent = 'Enter your Canvas address, e.g. yourschool.instructure.com'; return; }
     if (!token) { error.textContent = 'Paste your access token.'; return; }
 
-    saveSettings({ base, token });
+    saveSettings({ base: CANVAS_BASE, token });
     tokenInput.value = '';
     tokenInput.placeholder = 'Saved on this device · paste a new one to replace';
-    baseInput.value = base;
     saveBtn.disabled = true;
     saveBtn.textContent = 'Syncing…';
     try {
@@ -106,10 +99,12 @@ export function renderCanvasPrefs(container, ctx) {
     h('form', { class: 'card', onsubmit: save },
       h('h2', {}, connected ? 'Connection' : 'Connect'),
       h('div', { class: 'stack' },
-        h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Canvas address'), baseInput),
+        h('p', { class: 'muted' }, 'School Canvas: ', h('strong', {}, new URL(CANVAS_BASE).hostname)),
         h('label', { class: 'field' },
           h('span', { class: 'field-label' }, 'Access token'),
-          h('span', { class: 'muted' }, 'In Canvas: Account → Settings → "+ New Access Token". Give it an expiry date.'),
+          h('span', { class: 'muted' }, 'In Canvas: ',
+            h('a', { href: `${CANVAS_BASE}/profile/settings`, target: '_blank', rel: 'noopener' }, 'Account → Settings'),
+            ' → "+ New Access Token". Give it an expiry date.'),
           tokenInput)),
       error,
       h('div', { class: 'row' }, saveBtn)),

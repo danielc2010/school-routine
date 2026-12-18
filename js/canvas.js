@@ -40,7 +40,13 @@ function read(key, fallback) {
 }
 const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
-export const loadSettings = () => read(SETTINGS_KEY, null);
+/** Your school's Canvas. The app always uses this address. */
+export const CANVAS_BASE = 'https://seoulscholars.instructure.com';
+
+export const loadSettings = () => {
+  const s = read(SETTINGS_KEY, null);
+  return s ? { ...s, base: CANVAS_BASE } : null;
+};
 export const saveSettings = (s) => write(SETTINGS_KEY, s);
 export const loadData = () => read(DATA_KEY, null);
 export const loadDismissed = () => new Set(read(DISMISSED_KEY, []));

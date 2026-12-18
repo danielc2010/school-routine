@@ -10,6 +10,8 @@ export const CHANGELOG = [
       'Calendar: High / Normal / Low priority; tests, quizzes, midterms and finals are High',
       'High-priority items come first and are marked in the Calendar and on Today',
       'Canvas: P&B (participation & behaviour) is no longer shown',
+      'Canvas: always uses seoulscholars.instructure.com, so you only paste your token',
+      'Dropdowns and text boxes are easier to see',
     ],
   },
   {
