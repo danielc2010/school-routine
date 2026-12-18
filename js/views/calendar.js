@@ -80,9 +80,9 @@ export function renderCalendar(container, ctx) {
       cells.push(h('button', {
         type: 'button',
         class: ['cal-day', inMonth ? '' : 'out', info.type === 'OFF' ? 'is-off' : `cal-${info.type.toLowerCase()}`,
-          date === today ? 'today' : '', date === selected ? 'sel' : '', info.reason === 'holiday' ? 'holiday' : '',
+          date === today ? 'today' : '', date === selected ? 'sel' : '', info.reason === 'holiday' ? 'holiday' : '', info.reason === 'exams' ? 'exam-day' : '',
           info.changed === 'only' || info.changed === 'from' ? 'changed' : ''].join(' '),
-        'aria-label': `${formatDate(date)}${info.type === 'OFF' ? ', no school' : `, ${info.type}-day`}${evs.length ? `, ${evs.length} event${evs.length > 1 ? 's' : ''}` : ''}`,
+        'aria-label': `${formatDate(date)}${info.reason === 'exams' ? ', exams' : info.type === 'OFF' ? ', no school' : `, ${info.type}-day`}${evs.length ? `, ${evs.length} event${evs.length > 1 ? 's' : ''}` : ''}`,
         'aria-pressed': String(date === selected),
         onclick: () => { selected = date; if (!inMonth) viewMonth = date.slice(0, 7); draw(); },
       },
@@ -228,14 +228,15 @@ export function renderCalendar(container, ctx) {
     const evs = eventsOn(shown, selected);
     const d = daysUntil(today, selected);
     const what = info.type === 'OFF'
-      ? (info.reason === 'holiday' ? `No school · ${info.holiday?.name || 'Holiday'}` : 'No school · Weekend')
+      ? (info.reason === 'exams' ? `Exams · ${info.holiday?.name || 'Exam day'}`
+        : info.reason === 'holiday' ? `No school · ${info.holiday?.name || 'Holiday'}` : 'No school · Weekend')
       : `${info.type}-day`;
     fill(dayPanel,
       h('div', { class: 'card-head' },
         h('div', {},
           h('p', { class: 'eyebrow' }, dLabel(d)),
           h('h2', {}, formatDate(selected))),
-        h('span', { class: `pill ${info.type === 'OFF' ? 'off' : `day-${info.type.toLowerCase()}`}` }, what)),
+        h('span', { class: `pill ${info.reason === 'exams' ? 'exams' : info.type === 'OFF' ? 'off' : `day-${info.type.toLowerCase()}`}` }, what)),
       changedNote(info) && h('p', { class: 'changed-note' }, `🔀 ${changedNote(info)}`),
       daySwitch(selected, info, ctx),
       evs.length

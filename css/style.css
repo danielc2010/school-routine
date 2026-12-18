@@ -446,6 +446,9 @@ button.icon.small { width: 36px; min-height: 36px; font-size: .95rem; }
 .cal-a { background: color-mix(in srgb, var(--a-soft) 70%, transparent); }
 .cal-b { background: color-mix(in srgb, var(--b-soft) 70%, transparent); }
 .cal-day.is-off .cal-num { color: var(--muted); }
+.cal-day.exam-day { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--test) 18%, transparent) 5px 7px); }
+.cal-day.exam-day .cal-ab::before { content: 'EX'; color: var(--test); }
+.pill.exams, .badge.exams { background: color-mix(in srgb, var(--test) 16%, var(--card)); color: var(--test); }
 .cal-day.holiday { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--off) 14%, transparent) 5px 7px); }
 .cal-day.out { opacity: .35; }
 .cal-day.today { border-color: var(--accent); }

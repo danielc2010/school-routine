@@ -16,6 +16,11 @@ export const UMBRELLA = 'Umbrella';
 const COMING_UP_DAYS = 14;
 
 export function badge(b) {
+  if (b.reason === 'exams') {
+    return h('div', { class: 'badge exams' },
+      h('span', { class: 'badge-big' }, 'Exams'),
+      h('span', { class: 'badge-sub' }, b.holiday?.name || 'Exam day'));
+  }
   if (b.type === 'OFF') {
     const why = b.reason === 'weekend' ? 'Weekend' : b.holiday?.name || 'Holiday';
     return h('div', { class: 'badge off' },
@@ -188,7 +193,9 @@ export function renderBriefing(container, ctx, { embedded = false } = {}) {
 
     // "Tomorrow" area: tomorrow's card, or a short note + the next school day.
     const ahead = [];
-    if (tomorrowB.type === 'OFF') {
+    if (tomorrowB.reason === 'exams') {
+      ahead.push(card({ title: 'Tomorrow', date: tomorrow, briefing: tomorrowB }));
+    } else if (tomorrowB.type === 'OFF') {
       const why = tomorrowB.reason === 'weekend' ? 'Weekend' : tomorrowB.holiday?.name || 'Holiday';
       ahead.push(h('p', { class: 'note' }, `No school tomorrow (${why}).`));
       ahead.push(eventChips(eventsOn(allEvents(ctx), tomorrow)));
@@ -200,11 +207,11 @@ export function renderBriefing(container, ctx, { embedded = false } = {}) {
     }
 
     // Evening, or a day off today: lead with what's coming. Otherwise lead with today.
-    const leadWithNext = evening || todayB.type === 'OFF';
+    const leadWithNext = evening || (todayB.type === 'OFF' && todayB.reason !== 'exams');
     const lead = leadWithNext ? ahead : todayCard;
     const other = leadWithNext
-      ? collapsible(`Today · ${todayB.type === 'OFF' ? 'No school' : `${todayB.type}-day`}`, todayCard)
-      : collapsible(tomorrowB.type === 'OFF' ? 'Next school day' : 'Tomorrow preview', h('div', {}, ahead));
+      ? collapsible(`Today · ${todayB.reason === 'exams' ? 'Exams' : todayB.type === 'OFF' ? 'No school' : `${todayB.type}-day`}`, todayCard)
+      : collapsible(tomorrowB.type === 'OFF' && tomorrowB.reason !== 'exams' ? 'Next school day' : 'Tomorrow preview', h('div', {}, ahead));
     if (embedded) fill(body, lead, other);
     else {
       // Wide screens have room for the other day too, so it starts open there.

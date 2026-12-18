@@ -92,12 +92,13 @@ function other(type) {
  * skipped and do not count. Dates before the anchor are counted backwards the same way.
  *
  * Returns { type: 'A'|'B' } for a school day, or
- *         { type: 'OFF', reason: 'weekend'|'holiday', holiday? } for a day off.
+ *         { type: 'OFF', reason: 'weekend'|'holiday'|'exams', holiday? } for a day with no
+ *         A/B classes ('exams' = exam days, e.g. finals).
  */
 export function getDayInfo(dateStr, config) {
   if (isWeekend(dateStr)) return { type: 'OFF', reason: 'weekend' };
   const holiday = findHoliday(dateStr, allHolidays(config));
-  if (holiday) return { type: 'OFF', reason: 'holiday', holiday };
+  if (holiday) return { type: 'OFF', reason: holiday.exams ? 'exams' : 'holiday', holiday };
 
   // Day switches (config.dayChanges): "only" changes just that day; "from" restarts the
   // A/B rotation on that day, so every later day follows it.

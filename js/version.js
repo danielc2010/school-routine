@@ -3,6 +3,13 @@
 
 export const CHANGELOG = [
   {
+    version: '1.3.2 alpha',
+    date: '2026-12-18',
+    changes: [
+      'Fall final exams (Jan 11–15) are exam days with no A/B, skipped in the A/B count like a break',
+    ],
+  },
+  {
     version: '1.3.1 alpha',
     date: '2026-12-18',
     changes: [
