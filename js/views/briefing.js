@@ -7,7 +7,7 @@ import { kstParts } from '../time.js';
 import { needsUmbrella } from '../kma.js';
 import { loadChecks, setCheck, pruneChecks } from '../storage.js';
 import { getWeather } from '../weather.js';
-import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel } from '../events.js';
+import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel, priorityOf, PRIORITIES } from '../events.js';
 import { testSuggestions } from '../canvas.js';
 
 export const UMBRELLA = 'Umbrella';
@@ -91,8 +91,14 @@ export const iconOf = (e) => (e.exam ? '📝' : EVENT_TYPES[e.type]?.icon || '�
 export function eventChips(events) {
   if (!events.length) return null;
   return h('ul', { class: 'chips' },
-    events.map((e) => h('li', { class: `chip type-${e.type}`, title: e.subject || '' },
+    events.map((e) => h('li', { class: `chip type-${e.type} prio-${priorityOf(e)}`, title: e.subject || '' },
       `${iconOf(e)} ${eventTitle(e)}`)));
+}
+
+/** Coloured priority tag: High (red), Normal (yellow), Low (green). */
+export function prioTag(e) {
+  const p = priorityOf(e);
+  return h('span', { class: `prio-tag prio-${p}` }, PRIORITIES[p].label);
 }
 
 /** Small "D-3  Title  Mon, Dec 21 · Course" row content shared by Coming up lists. */
@@ -100,9 +106,10 @@ export function upcomingLine(e, today) {
   const d = daysUntil(today, e.date);
   return [
     h('span', { class: `dday ${d <= 3 ? 'soon' : ''}` }, dLabel(d)),
-    h('span', { class: 'up-title' }, `${iconOf(e)} ${eventTitle(e)}`),
+    h('span', { class: 'up-title' }, `${iconOf(e)} ${eventTitle(e)}`, prioTag(e)),
     h('span', { class: 'up-date muted' },
       formatDate(e.date, true),
+      e.series ? ' · 🔁' : '',
       e.source === 'canvas' && e.subject ? ` · ${e.subject}` : '',
       e.status === 'missing' ? h('span', { class: 'cv-status cv-missing' }, 'Missing') : null),
   ];

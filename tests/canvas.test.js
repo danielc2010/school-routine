@@ -1,12 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExamLike, normalizeBase, toItem, testFromItem } from '../js/canvas.js';
+import { isExamLike, normalizeBase, toItem, testFromItem, isTeacherOnlyGroup } from '../js/canvas.js';
 
-test('"Add as test" makes a calendar test linked to the Canvas item', () => {
+test('"Add as test" makes a high-priority calendar test linked to the Canvas item', () => {
   const item = { id: 'assignment:9', date: '2027-01-15', course: 'Chemistry', title: 'Final Exam' };
   assert.deepEqual(testFromItem(item, 'x1'), {
-    id: 'x1', date: '2027-01-15', type: 'test', subject: 'Chemistry', title: 'Final Exam', canvasId: 'assignment:9',
+    id: 'x1', date: '2027-01-15', type: 'test', priority: 'high', subject: 'Chemistry', title: 'Final Exam', canvasId: 'assignment:9',
   });
+});
+
+test('P&B (participation & behaviour) groups are hidden', () => {
+  for (const g of ['P&B', 'P & B', 'p and b', 'Participation', 'Participation & Behavior', 'Behaviour']) {
+    assert.equal(isTeacherOnlyGroup(g), true, g);
+  }
+  for (const g of ['Homework', 'Chapter Test', 'Projects', null]) assert.equal(isTeacherOnlyGroup(g), false, String(g));
 });
 
 test('exam-like titles are detected', () => {

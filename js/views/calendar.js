@@ -2,14 +2,17 @@
 // add tests, assignments or other events. Events are saved in localStorage.
 
 import { h, fill, formatDate, toast, cols } from '../dom.js';
-import { getDayInfo, toDayNumber, fromDayNumber, weekday } from '../schedule.js';
+import { getDayInfo, toDayNumber, fromDayNumber, weekday, addDays } from '../schedule.js';
 import { kstParts } from '../time.js';
 import { saveEvents } from '../storage.js';
-import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel, newEventId } from '../events.js';
+import {
+  EVENT_TYPES, PRIORITIES, REPEATS, eventTitle, eventsOn, upcoming, daysUntil, dLabel, newEventId,
+  priorityOf, defaultPriority, repeatDates,
+} from '../events.js';
 import {
   canvasEvents, testSuggestions, testFromItem, dismiss, syncCanvas, loadSettings, loadData, loadSyncError,
 } from '../canvas.js';
-import { upcomingLine, iconOf } from './briefing.js';
+import { upcomingLine, iconOf, prioTag } from './briefing.js';
 import { setPrefsTab } from './prefs.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
@@ -87,46 +90,112 @@ export function renderCalendar(container, ctx) {
 
   function addForm() {
     let type = 'test';
+    let priorityTouched = false;
     const subjectList = h('datalist', { id: 'cal-subjects' }, subjectsOf(config).map((s) => h('option', { value: s })));
     const subject = h('input', { type: 'text', list: 'cal-subjects', placeholder: 'Subject (e.g. Math)', 'aria-label': 'Subject', autocapitalize: 'words' });
-    const title = h('input', { type: 'text', placeholder: 'Title (optional for tests)', 'aria-label': 'Title' });
+    const title = h('input', { type: 'text', placeholder: 'Title (e.g. Midterm, Unit 4 quiz)', 'aria-label': 'Title' });
     const err = h('p', { class: 'error', role: 'alert' });
+    const prioSel = h('select', {
+      class: `prio-sel prio-${defaultPriority(type)}`, 'aria-label': 'Priority',
+      onchange: () => { priorityTouched = true; paintPrio(); },
+    }, Object.entries(PRIORITIES).map(([k, v]) => h('option', { value: k, selected: k === defaultPriority(type) }, `${v.label} priority`)));
+    const paintPrio = () => { prioSel.className = `prio-sel prio-${prioSel.value}`; };
     const typeSel = h('select', {
       'aria-label': 'Type',
       onchange: (e) => {
         type = e.target.value;
         subject.hidden = type === 'event';
-        title.placeholder = type === 'event' ? 'Title (e.g. Field trip)' : type === 'test' ? 'Title (optional for tests)' : 'Title (e.g. Essay due)';
+        title.placeholder = type === 'event' ? 'Title (e.g. Field trip)' : type === 'test' ? 'Title (e.g. Midterm, Unit 4 quiz)' : 'Title (e.g. Essay due)';
+        if (!priorityTouched) { prioSel.value = defaultPriority(type); paintPrio(); }
       },
     }, Object.entries(EVENT_TYPES).map(([k, v]) => h('option', { value: k, selected: k === type }, `${v.icon} ${v.label}`)));
+
+    const until = h('input', { type: 'date', 'aria-label': 'Repeat until', value: addDays(selected, 28), min: selected });
+    const untilRow = h('label', { class: 'until-row', hidden: true }, h('span', { class: 'muted' }, 'until'), until);
+    const repeatSel = h('select', {
+      'aria-label': 'Repeat',
+      onchange: (e) => { untilRow.hidden = e.target.value === 'none'; },
+    }, Object.entries(REPEATS).map(([k, v]) => h('option', { value: k }, v)));
 
     return h('form', {
       class: 'add-event',
       onsubmit: (e) => {
         e.preventDefault();
-        const ev = { id: newEventId(), date: selected, type };
-        if (type !== 'event' && subject.value.trim()) ev.subject = subject.value.trim();
-        if (title.value.trim()) ev.title = title.value.trim();
-        if (!ev.subject && !ev.title) {
+        const base = { type, priority: prioSel.value };
+        if (type !== 'event' && subject.value.trim()) base.subject = subject.value.trim();
+        if (title.value.trim()) base.title = title.value.trim();
+        if (!base.subject && !base.title) {
           err.textContent = type === 'event' ? 'Add a title.' : 'Add a subject or a title.';
           return;
         }
-        ctx.events.push(ev);
+        const repeat = repeatSel.value;
+        if (repeat !== 'none' && (!until.value || until.value < selected)) {
+          err.textContent = 'Pick an "until" date on or after this day.';
+          return;
+        }
+        const dates = repeatDates(selected, repeat, until.value, (d) => safeDayInfo(d, config).type !== 'OFF');
+        const series = dates.length > 1 ? { id: newEventId(), repeat, until: until.value } : null;
+        for (const date of dates) ctx.events.push({ id: newEventId(), date, ...base, ...(series ? { series } : {}) });
         persist();
-        toast(`Added ${eventTitle(ev)}`);
+        toast(series ? `Added ${eventTitle(base)} × ${dates.length}` : `Added ${eventTitle(base)}`);
         draw();
       },
     },
     h('h3', {}, 'Add to this day'),
     h('div', { class: 'add-row' }, typeSel, subject),
     title,
+    h('div', { class: 'add-row' }, prioSel, repeatSel),
+    untilRow,
     err,
     h('button', { type: 'submit', class: 'primary' }, 'Add'),
     subjectList);
   }
 
+  // Your own item in the day list: priority you can change, repeat note, delete.
+  let deleting = null; // id of a repeating item whose delete choices are open
+  function ownRow(e) {
+    const prio = priorityOf(e);
+    const remove = (ids) => {
+      ctx.events = ctx.events.filter((x) => !ids.has(x.id));
+      deleting = null;
+      persist();
+      draw();
+    };
+    return h('li', { class: `type-${e.type} prio-${prio}` },
+      h('span', { class: 'ev-main' },
+        h('span', { class: 'ev-title' }, `${EVENT_TYPES[e.type]?.icon || '📌'} ${eventTitle(e)}`),
+        (e.canvasId || e.series) && h('span', { class: 'ev-sub muted' },
+          [e.canvasId && `From Canvas${e.subject ? ` · ${e.subject}` : ''}`,
+            e.series && `🔁 ${REPEATS[e.series.repeat]} until ${formatDate(e.series.until, true)}`].filter(Boolean).join(' · ')),
+        deleting === e.id && h('span', { class: 'row del-choices' },
+          h('button', { type: 'button', class: 'ghost small-btn', onclick: () => remove(new Set([e.id])) }, 'Just this one'),
+          h('button', {
+            type: 'button', class: 'ghost small-btn danger',
+            onclick: () => remove(new Set(ctx.events.filter((x) => x.series?.id === e.series.id && x.date >= e.date).map((x) => x.id))),
+          }, 'This and later'),
+          h('button', { type: 'button', class: 'ghost small-btn', onclick: () => { deleting = null; drawDay(); } }, 'Cancel'))),
+      h('select', {
+        class: `prio-sel prio-${prio}`, 'aria-label': `Priority of ${eventTitle(e)}`,
+        onchange: (ev) => {
+          // A repeating item changes for the whole series.
+          const v = ev.target.value;
+          for (const x of ctx.events) if (x.id === e.id || (e.series && x.series?.id === e.series.id)) x.priority = v;
+          persist();
+          draw();
+        },
+      }, Object.entries(PRIORITIES).map(([k, v]) => h('option', { value: k, selected: k === prio }, v.label))),
+      h('button', {
+        type: 'button', class: 'ghost icon small', 'aria-label': `Delete ${eventTitle(e)}`,
+        onclick: () => {
+          if (e.series) { deleting = deleting === e.id ? null : e.id; drawDay(); return; }
+          if (!confirm(`Delete "${eventTitle(e)}"?`)) return;
+          remove(new Set([e.id]));
+        },
+      }, '✕'));
+  }
+
   function canvasRow(e) {
-    return h('li', { class: `type-${e.type} from-canvas${isDone(e) ? ' done' : ''}` },
+    return h('li', { class: `type-${e.type} prio-${priorityOf(e)} from-canvas${isDone(e) ? ' done' : ''}` },
       h('span', { class: 'ev-main' },
         h('span', { class: 'ev-title' },
           `${iconOf(e)} `,
@@ -134,6 +203,7 @@ export function renderCalendar(container, ctx) {
         h('span', { class: 'ev-sub muted' },
           ['Canvas', e.subject, e.time && e.time !== '23:59' ? `due ${e.time}` : null,
             e.group ? `${e.group}${e.weight ? ` ${e.weight}%` : ''}` : null].filter(Boolean).join(' · '))),
+      !isDone(e) && prioTag(e),
       e.status && h('span', { class: `cv-status cv-${e.status}` }, STATUS[e.status]));
   }
 
@@ -152,19 +222,7 @@ export function renderCalendar(container, ctx) {
         h('span', { class: `pill ${info.type === 'OFF' ? 'off' : `day-${info.type.toLowerCase()}`}` }, what)),
       evs.length
         ? h('ul', { class: 'event-list' },
-            evs.map((e) => e.source === 'canvas' ? canvasRow(e) : h('li', { class: `type-${e.type}` },
-              h('span', { class: 'ev-main' },
-                h('span', { class: 'ev-title' }, `${EVENT_TYPES[e.type]?.icon || '📌'} ${eventTitle(e)}`),
-                e.canvasId && h('span', { class: 'ev-sub muted' }, `From Canvas${e.subject ? ` · ${e.subject}` : ''}`)),
-              h('button', {
-                type: 'button', class: 'ghost icon small', 'aria-label': `Delete ${eventTitle(e)}`,
-                onclick: () => {
-                  if (!confirm(`Delete "${eventTitle(e)}"?`)) return;
-                  ctx.events = ctx.events.filter((x) => x.id !== e.id);
-                  persist();
-                  draw();
-                },
-              }, '✕'))))
+            evs.map((e) => (e.source === 'canvas' ? canvasRow(e) : ownRow(e))))
         : h('p', { class: 'muted' }, 'Nothing on this day yet.'),
       addForm());
   }
@@ -260,7 +318,9 @@ export function renderCalendar(container, ctx) {
         h('span', {}, h('i', { class: 'swatch day-b' }), 'B-day'),
         h('span', {}, h('i', { class: 'dot type-test' }), 'Test'),
         h('span', {}, h('i', { class: 'dot type-assignment' }), 'Due'),
-        h('span', {}, h('i', { class: 'dot type-event' }), 'Event'))),
+        h('span', {}, h('i', { class: 'dot type-event' }), 'Event')),
+      h('div', { class: 'cal-legend muted prio-legend' },
+        Object.entries(PRIORITIES).map(([k, v]) => h('span', { class: `prio-tag prio-${k}` }, v.label)))),
     [dayPanel, canvasPanel, upcomingPanel]));
   refreshShown();
   draw();

@@ -3,6 +3,16 @@
 
 export const CHANGELOG = [
   {
+    version: '1.3 alpha',
+    date: '2026-12-18',
+    changes: [
+      'Calendar: repeat an item (every day, every school day, every week, every 2 weeks, every month) until a date',
+      'Calendar: High / Normal / Low priority; tests, quizzes, midterms and finals are High',
+      'High-priority items come first and are marked in the Calendar and on Today',
+      'Canvas: P&B (participation & behaviour) is no longer shown',
+    ],
+  },
+  {
     version: '1.2.1 alpha',
     date: '2026-12-18',
     changes: [

@@ -5,7 +5,7 @@ import { h, fill, toast, formatDate } from '../dom.js';
 import { kstParts } from '../time.js';
 import {
   normalizeBase, loadSettings, saveSettings, loadData, syncCanvas, disconnect,
-  testSuggestions, loadSyncError,
+  testSuggestions, loadSyncError, loadItems,
 } from '../canvas.js';
 import { loadEvents } from '../storage.js';
 
@@ -41,7 +41,7 @@ export function renderCanvasPrefs(container, ctx) {
     const err = loadSyncError();
     const lastError = err && (!data?.syncedAt || err.at > data.syncedAt) ? err : null;
     const today = kstParts().date;
-    const upcomingCount = (data?.items || []).filter((i) => i.date >= today && i.status !== 'submitted' && i.status !== 'graded').length;
+    const upcomingCount = loadItems().filter((i) => i.date >= today && i.status !== 'submitted' && i.status !== 'graded').length;
     const toAdd = testSuggestions(loadEvents(), today).length;
     fill(status,
       h('p', {}, h('strong', {}, data?.name ? `Connected as ${data.name}` : 'Connected'), ` · ${new URL(s.base).hostname}`),

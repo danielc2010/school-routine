@@ -29,6 +29,10 @@ export const isExamLike = (title) => EXAM_RE.test(title || '');
 const EXAM_GROUP_RE = /\b(tests?|quiz(zes)?|exams?|examinations?|mid-?terms?|finals?|assessments?)\b/i;
 export const isExamGroup = (name) => EXAM_GROUP_RE.test(name || '') && !/correction/i.test(name || '');
 
+/** Grade groups only teachers fill in (P&B = Participation & Behaviour): not shown in the app. */
+export const isTeacherOnlyGroup = (name) =>
+  /^\s*p\s*(&|and|\+)\s*b\s*$/i.test(name || '') || /participation|behaviou?r/i.test(name || '');
+
 // ---------- Settings & saved data ----------
 
 function read(key, fallback) {
@@ -175,7 +179,7 @@ export async function fetchCanvas(base, token, relay) {
   const raw = await getAll(`${base}/api/v1/planner/items?${q}`, token, relay);
   const courseIds = [...new Set(raw.map((p) => p.course_id).filter(Boolean))];
   const groups = await assignmentGroups(base, token, relay, courseIds);
-  const items = raw.map((p) => toItem(p, base, groups)).filter((i) => i.date)
+  const items = raw.map((p) => toItem(p, base, groups)).filter((i) => i.date && !isTeacherOnlyGroup(i.group))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   return { name: me.short_name || me.name || 'you', items };
 }
@@ -218,6 +222,9 @@ export async function autoSync() {
 
 const isDone = (i) => i.status === 'submitted' || i.status === 'graded';
 
+/** Synced Canvas work, without teacher-only groups (also for data saved before that rule). */
+export const loadItems = () => (loadData()?.items || []).filter((i) => !isTeacherOnlyGroup(i.group));
+
 /**
  * Canvas items in the same shape as calendar events, so Today and the Calendar can show them.
  * includeDone: also items already handed in (the Calendar shows them; Today doesn't).
@@ -225,7 +232,7 @@ const isDone = (i) => i.status === 'submitted' || i.status === 'graded';
  */
 export function canvasEvents(events = [], { includeDone = false } = {}) {
   const added = new Set(events.map((e) => e.canvasId).filter(Boolean));
-  return (loadData()?.items || [])
+  return loadItems()
     .filter((i) => !added.has(i.id) && (includeDone || !isDone(i)))
     .map((i) => ({
       id: `canvas:${i.id}`,
@@ -248,11 +255,11 @@ export function canvasEvents(events = [], { includeDone = false } = {}) {
 export function testSuggestions(events = [], today = kstParts().date) {
   const dismissed = loadDismissed();
   const added = new Set(events.map((e) => e.canvasId).filter(Boolean));
-  return (loadData()?.items || [])
+  return loadItems()
     .filter((i) => i.exam && !isDone(i) && i.date >= today && !added.has(i.id) && !dismissed.has(i.id));
 }
 
 /** The calendar test event made from a Canvas item when you tap "Add as test". */
 export function testFromItem(item, id) {
-  return { id, date: item.date, type: 'test', subject: item.course, title: item.title, canvasId: item.id };
+  return { id, date: item.date, type: 'test', priority: 'high', subject: item.course, title: item.title, canvasId: item.id };
 }
