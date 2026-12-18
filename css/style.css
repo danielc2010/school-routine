@@ -541,6 +541,13 @@ button.icon.small { width: 36px; min-height: 36px; font-size: .95rem; }
 .cv-missing { color: var(--danger); }
 .cv-late { color: var(--due); }
 
+/* Change A/B */
+.day-switch { margin-top: 12px; }
+.day-switch summary { cursor: pointer; font-weight: 700; font-size: .88rem; color: var(--accent); }
+.day-switch .stack { margin: 8px 0 0; }
+.changed-note { margin: 4px 0 0; font-size: .82rem; font-weight: 700; color: var(--due); }
+.cal-day.changed .cal-ab::after { content: '*'; }
+
 /* Priority + repeat */
 /* High = red, Normal = yellow, Low = green. --p is the colour, --p-ink the text on it. */
 .prio-high { --p: #e03131; --p-ink: #fff; }

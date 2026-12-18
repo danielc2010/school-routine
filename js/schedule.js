@@ -95,7 +95,17 @@ export function getDayInfo(dateStr, config) {
   const holiday = findHoliday(dateStr, allHolidays(config));
   if (holiday) return { type: 'OFF', reason: 'holiday', holiday };
 
-  const anchor = nextSchoolDayOnOrAfter(config.refDate, config);
+  // Day switches (config.dayChanges): "only" changes just that day; "from" restarts the
+  // A/B rotation on that day, so every later day follows it.
+  const changes = config.dayChanges || [];
+  const only = changes.find((c) => c.mode === 'only' && c.date === dateStr);
+  if (only) return { type: only.type, changed: 'only' };
+  const restart = changes
+    .filter((c) => c.mode !== 'only' && c.date <= dateStr && isSchoolDay(c.date, config))
+    .sort((x, y) => y.date.localeCompare(x.date))[0];
+
+  const anchor = restart ? restart.date : nextSchoolDayOnOrAfter(config.refDate, config);
+  const anchorType = restart ? restart.type : config.refType;
   if (!anchor) throw new Error('No school day found after the reference date');
 
   const target = toDayNumber(dateStr);
@@ -108,7 +118,18 @@ export function getDayInfo(dateStr, config) {
   for (let n = a + dir; dir > 0 ? n <= target : n >= target; n += dir) {
     if (isSchoolDay(fromDayNumber(n), config)) steps++;
   }
-  return { type: steps % 2 === 0 ? config.refType : other(config.refType) };
+  const type = steps % 2 === 0 ? anchorType : other(anchorType);
+  return restart ? { type, changed: restart.date === dateStr ? 'from' : 'after' } : { type };
+}
+
+/**
+ * Switch dateStr to A or B. mode 'only' = just that day; 'from' = that day and every day after.
+ * Returns a new dayChanges list (any earlier switch on that same day is replaced).
+ * Pass type null to remove the switch on that day.
+ */
+export function setDayChange(config, dateStr, type, mode = 'from') {
+  const rest = (config.dayChanges || []).filter((c) => c.date !== dateStr);
+  return type ? [...rest, { date: dateStr, type, mode }].sort((a, b) => a.date.localeCompare(b.date)) : rest;
 }
 
 /** Class list for 'A' or 'B' (empty periods removed). */

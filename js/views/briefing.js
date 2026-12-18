@@ -10,6 +10,7 @@ import { getWeather } from '../weather.js';
 import { EVENT_TYPES, eventTitle, eventsOn, upcoming, daysUntil, dLabel, priorityOf, PRIORITIES } from '../events.js';
 import { testSuggestions } from '../canvas.js';
 import { schoolEvents } from '../schoolevents.js';
+import { daySwitch, changedNote } from './dayswitch.js';
 
 export const UMBRELLA = 'Umbrella';
 const COMING_UP_DAYS = 14;
@@ -129,6 +130,7 @@ function dayCard({ title, date, ctx, briefing, weatherDay, loaded }) {
         h('p', { class: 'eyebrow' }, title),
         h('h2', {}, formatDate(date))),
       badge(briefing)),
+    changedNote(briefing) && h('p', { class: 'changed-note' }, `🔀 ${changedNote(briefing)}`),
     weatherLine(weatherDay, loaded, prefs.umbrellaPop),
     eventChips(eventsOn(events, date)),
     briefing.type !== 'OFF' && [
@@ -136,6 +138,7 @@ function dayCard({ title, date, ctx, briefing, weatherDay, loaded }) {
       classList(briefing.type, config),
       h('h3', {}, 'Pack'),
       checklist(date, items),
+      ctx.refresh && daySwitch(date, briefing, ctx),
     ]);
 }
 

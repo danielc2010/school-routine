@@ -15,6 +15,7 @@ import {
 import { upcomingLine, iconOf, prioTag } from './briefing.js';
 import { setPrefsTab } from './prefs.js';
 import { schoolEvents } from '../schoolevents.js';
+import { daySwitch, changedNote } from './dayswitch.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December'];
@@ -79,7 +80,8 @@ export function renderCalendar(container, ctx) {
       cells.push(h('button', {
         type: 'button',
         class: ['cal-day', inMonth ? '' : 'out', info.type === 'OFF' ? 'is-off' : `cal-${info.type.toLowerCase()}`,
-          date === today ? 'today' : '', date === selected ? 'sel' : '', info.reason === 'holiday' ? 'holiday' : ''].join(' '),
+          date === today ? 'today' : '', date === selected ? 'sel' : '', info.reason === 'holiday' ? 'holiday' : '',
+          info.changed === 'only' || info.changed === 'from' ? 'changed' : ''].join(' '),
         'aria-label': `${formatDate(date)}${info.type === 'OFF' ? ', no school' : `, ${info.type}-day`}${evs.length ? `, ${evs.length} event${evs.length > 1 ? 's' : ''}` : ''}`,
         'aria-pressed': String(date === selected),
         onclick: () => { selected = date; if (!inMonth) viewMonth = date.slice(0, 7); draw(); },
@@ -234,6 +236,8 @@ export function renderCalendar(container, ctx) {
           h('p', { class: 'eyebrow' }, dLabel(d)),
           h('h2', {}, formatDate(selected))),
         h('span', { class: `pill ${info.type === 'OFF' ? 'off' : `day-${info.type.toLowerCase()}`}` }, what)),
+      changedNote(info) && h('p', { class: 'changed-note' }, `🔀 ${changedNote(info)}`),
+      daySwitch(selected, info, ctx),
       evs.length
         ? h('ul', { class: 'event-list' },
             evs.map((e) => (e.source === 'canvas' ? canvasRow(e) : e.source === 'school' ? schoolRow(e) : ownRow(e))))

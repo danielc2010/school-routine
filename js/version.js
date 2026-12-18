@@ -7,6 +7,8 @@ export const CHANGELOG = [
     date: '2026-12-18',
     changes: [
       'Fall final exams (Jan 11–15, 2027) are in the Calendar as a school date',
+      'Change A/B: switch today, tomorrow or any day in the Calendar to an A-day or B-day — '
+        + 'for that day only, or for that day and every day after',
     ],
   },
   {

@@ -206,6 +206,8 @@ export function renderSetup(root, existing, { onSave, onCancel, embedded = false
         .map((hd) => ({ start: hd.start, ...(hd.end && hd.end !== hd.start ? { end: hd.end } : {}), ...(hd.name?.trim() ? { name: hd.name.trim() } : {}) })),
       koreanHolidays: state.koreanHolidays,
       schoolOpenOn: state.koreanHolidays ? [...state.schoolOpenOn].sort() : [],
+      // Day switches made on Today / in the Calendar are kept when you save setup.
+      ...(state.dayChanges?.length ? { dayChanges: state.dayChanges } : {}),
     };
   }
 
